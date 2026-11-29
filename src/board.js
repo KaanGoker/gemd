@@ -333,20 +333,29 @@ function laneEl(lane, li, s, collapsed, drag) {
   if (!lane.archive) {
     head.draggable = true;
     head.ondragstart = e => { drag.v = { lane, li }; e.dataTransfer.effectAllowed = 'move'; };
+    head.ondragend = clearDrop;
     head.oncontextmenu = e => { e.preventDefault(); laneMenu(e, lane, li); };
     title.ondblclick = () => editLane(title, lane);
   }
   col.append(head);
+  // A dragged list goes before or after this lane near its edges and inside it (last sublist) in the middle.
+  const zone = e => {
+    const r = col.getBoundingClientRect(), row = getComputedStyle(col.parentElement).flexDirection === 'row';
+    const [p, a, size] = row ? [e.clientX, r.left, r.width] : [e.clientY, r.top, r.height];
+    const edge = lane.level < 6 ? Math.min(24, size / 3) : size / 2;
+    return p - a < edge ? 'before' : a + size - p <= edge ? 'after' : 'into';
+  };
   // Sublanes sit inside their parent's box, so only the innermost lane under the pointer takes the drop.
   col.ondragover = e => {
     if (!drag.v) return;
     e.preventDefault();
     e.stopPropagation();
-    for (const o of root.querySelectorAll('.lane.over')) if (o !== col) o.classList.remove('over');
-    col.classList.add('over');
+    drag.zone = drag.v.lane && !lane.archive ? zone(e) : 'into';
+    clearDrop();
+    col.classList.add(drag.zone === 'into' ? 'over' : 'drop-' + drag.zone);
   };
-  col.ondragleave = e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); };
-  col.ondrop = e => { e.preventDefault(); e.stopPropagation(); col.classList.remove('over'); drag.drop(lane, li, null); };
+  col.ondragleave = e => { if (!col.contains(e.relatedTarget)) col.classList.remove('over', 'drop-before', 'drop-after'); };
+  col.ondrop = e => { e.preventDefault(); e.stopPropagation(); clearDrop(); drag.drop(lane, li, null); };
   if (renameNext === li) {
     renameNext = null;
     setTimeout(() => editLane(title, lane));
@@ -390,16 +399,20 @@ function tableView(lanes, s) {
 }
 
 // Moving a card (onto a lane or before a card) or a lane with its sublanes (before or after the target lane).
-// A dropped lane takes the target's level, so dropping it beside a sublist makes it a sibling there.
+const clearDrop = () => { for (const o of root.querySelectorAll('.lane.over, .lane.drop-before, .lane.drop-after')) o.classList.remove('over', 'drop-before', 'drop-after'); };
+
+// A lane dropped before or after a lane takes its level; dropped into it, it becomes its last sublist.
 function dropper(lanes, s) {
-  const drag = { v: null };
+  const drag = { v: null, zone: 'into' };
   drag.drop = (lane, li, before) => {
     const d = drag.v;
     drag.v = null;
     if (!d) return;
     if (d.lane) {
       if (lane.archive || (li >= d.li && li < d.li + K.subtreeSize(lanes, d.li))) return;
-      moveBlock(lanes, d.li, d.li > li ? li : li + K.subtreeSize(lanes, li), lane.level);
+      const end = li + K.subtreeSize(lanes, li);
+      if (drag.zone === 'into') moveBlock(lanes, d.li, end, lane.level + 1);
+      else moveBlock(lanes, d.li, drag.zone === 'before' ? li : end, lane.level);
     } else if (lane.archive) {
       edit(K.archiveCards(text, [d.card]));
     } else {

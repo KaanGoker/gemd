@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6
+
+- A dragged list goes before or after another list when you drop it near the edge (a blue line shows where), and becomes a sublist when you drop it in the middle.
+
 ## 1.0.5
 
 - Obsidian hotkeys in notes: `Ctrl+B` bold, `Ctrl+I` italic, `Ctrl+K` link, `Ctrl+/` comment, `Ctrl+E` reading view.

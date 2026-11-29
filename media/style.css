@@ -108,6 +108,10 @@ mark, .cm-highlight { background: rgba(255, 208, 0, 0.35); color: inherit; borde
 .lane.complete header h3::after { content: " ✓"; color: #08b94e; }
 .lane.archive { opacity: 0.75; border-style: dashed; }
 .lane.over { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.lane.drop-before { box-shadow: -3px 0 0 var(--accent); }
+.lane.drop-after { box-shadow: 3px 0 0 var(--accent); }
+.view-list .lane.drop-before { box-shadow: 0 -3px 0 var(--accent); }
+.view-list .lane.drop-after { box-shadow: 0 3px 0 var(--accent); }
 .lane header { display: flex; align-items: center; gap: 4px; margin: 0 2px 8px; cursor: grab; }
 .lane header h3 { flex: 1; margin: 0; font-size: 1.05em; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lane header small { color: var(--muted); background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 10px; padding: 0 8px; font-size: 0.85em; }
