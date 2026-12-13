@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 // Optional: a real Obsidian Kanban file for the lossless tests, e.g. GEMD_BOARD=~/vault/To\ Do.md npm test
 const REAL = process.env.GEMD_BOARD;
 const skipReal = !REAL || !existsSync(REAL);
-import { isKanban, parse, moveCard, toggle, apply, addCard, settings, setSetting, cardSource, editCard, deleteCard, duplicateCard, archiveCards, addLane, renameLane, deleteLane, moveLane, sortLane, archiveLane, blockId, foldSplice, rebase, setDate, linkCard, tagsOf, insertCard, diffRange, subtreeSize, moveFlags, checkedInTree } from '../src/kanban.mjs';
+import { isKanban, parse, moveCard, toggle, apply, addCard, settings, setSetting, cardSource, editCard, deleteCard, duplicateCard, archiveCards, addLane, renameLane, deleteLane, moveLane, sortLane, archiveLane, blockId, foldSplice, rebase, setDate, linkCard, tagsOf, insertCard, diffRange, subtreeSize, moveFlags, checkedInTree, dueLabel, withoutDate, timeOf, dayOf, setWhen, addSub } from '../src/kanban.mjs';
 
 const sample = '---\n\nkanban-plugin: board\n\n---\n\n## A\n\n- [ ] one #x\n\t- [ ] sub\n- [x] two\n\n\n## B\n\n\n\n## C\n\n- [ ] three\n- plain note\n\n%% kanban:settings\n```\n{"complete-lists":["C"]}\n```\n%%';
 
@@ -276,4 +276,28 @@ test('archiving checked cards of a lane takes those of its sublanes too', () => 
   const t = apply(t0, archiveCards(t0, checkedInTree(board, 0)));
   assert.deepEqual(parse(t).map(l => [l.title, l.cards.map(c => c.text)]), [
     ['Week', []], ['Mon', []], ['Tue', []], ['Next', ['c']], ['Group', []], ['Inside', ['d']], ['Archive', ['old', 'own', 'a', 'b']]]);
+});
+
+test('tasks view: due label and title without the date', () => {
+  assert.equal(dueLabel('2026-12-01', '2026-12-01'), 'Today');
+  assert.equal(dueLabel('2026-12-02', '2026-12-01'), 'Tomorrow');
+  assert.equal(dueLabel('2026-12-04', '2026-12-01'), 'Fri, Dec 4');
+  assert.equal(dueLabel('2027-01-01', '2026-12-01'), 'January 1, 2027');
+  assert.equal(dueLabel('2026-11-30', '2026-12-01'), 'November 30, 2026');
+  assert.equal(withoutDate('Mail Enrico @{2026-12-04} #be'), 'Mail Enrico #be');
+  assert.equal(withoutDate('No date'), 'No date');
+  assert.equal(withoutDate('Call @{2026-12-04} @@{10:30} #be'), 'Call #be');
+  assert.equal(timeOf('Call @{2026-12-04} @@{10:30}'), '10:30');
+  assert.equal(dayOf('02/12/26'), '2026-12-02');
+  assert.equal(dayOf('1-6 DEC 26'), '');
+  const t = '## A\n- [ ] Call #be @{2026-12-04} @@{9:00}\n- [ ] Next\n';
+  const card = parse(t)[0].cards[0];
+  assert.equal(apply(t, setWhen(t, card, '2026-12-05', '10:30')), '## A\n- [ ] Call #be @{2026-12-05} @@{10:30}\n- [ ] Next\n');
+  assert.equal(apply(t, setWhen(t, card, '2026-12-05')), '## A\n- [ ] Call #be @{2026-12-05}\n- [ ] Next\n');
+  assert.equal(apply(t, setWhen(t, card, '')), '## A\n- [ ] Call #be\n- [ ] Next\n');
+  assert.equal(apply(t, addSub(t, card, 'Mail')), '## A\n- [ ] Call #be @{2026-12-04} @@{9:00}\n\t- [ ] Mail\n- [ ] Next\n');
+  const u = '## A\n- [ ] Call\n    - [ ] One\n';
+  assert.equal(apply(u, addSub(u, parse(u)[0].cards[0], 'Two')), '## A\n- [ ] Call\n    - [ ] One\n    - [ ] Two\n');
+  const v = '## A\n- [ ] Last';
+  assert.equal(apply(v, addSub(v, parse(v)[0].cards[0], 'Sub')), '## A\n- [ ] Last\n\t- [ ] Sub\n');
 });

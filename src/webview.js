@@ -2,7 +2,7 @@
 import { isKanban } from './kanban.mjs';
 import { vscode, text, setText, note } from './shared.js';
 import { showEditor, updateEditor, setNames, imageResolved, embedded, pasted, revealAnchor, toggleReading } from './preview.js';
-import { showBoard, updateBoard, toolbar } from './board.js';
+import { showBoard, updateBoard, toolbar, setTasksState } from './board.js';
 import { outlinePanel, setOutlineView } from './outline.js';
 
 let view = null, mode = null, kanban = false, folds = [];
@@ -24,6 +24,7 @@ window.addEventListener('message', ({ data: m }) => {
     note.title = m.title || '';
     font(m.fontSize);
     folds = m.folds || [];
+    setTasksState(m.tasks);
     outlinePanel(!!m.outline, bar.outline);
     setMode(kanban ? 'board' : 'text');
   } else if (m.type === 'update') {

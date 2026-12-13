@@ -14,6 +14,19 @@ export const TAG = new RegExp(String.raw`(^|\s)(${TAG_BODY})`, 'gu');
 const META = String.raw`@@?\{[^}]*\}|${TAG_BODY}`;
 export const tagsOf = s => [...s.matchAll(TAG)].map(m => m[2]);
 export const dateOf = s => (/@\{(\d{4}-\d{2}-\d{2})\}/.exec(s) || [])[1] || '';
+// Like Google Tasks: Today, Tomorrow, `Fri, Dec 4` within a week, else `January 1, 2027`.
+// Dates are read as calendar days (UTC) so no time zone shifts them; `now` is today as YYYY-MM-DD.
+export function dueLabel(d, now) {
+  const day = s => Date.parse(s + 'T00:00:00Z') / 864e5, n = day(d) - day(now), at = new Date(d + 'T00:00:00Z');
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  const o = n > 1 && n < 7 ? { weekday: 'short', month: 'short', day: 'numeric' } : { month: 'long', day: 'numeric', year: 'numeric' };
+  return at.toLocaleDateString('en-US', { ...o, timeZone: 'UTC' });
+}
+export const withoutDate = s => s.replace(/\s*@@?\{[^}]*\}/g, '').trim();
+export const timeOf = s => (/@@\{(\d{1,2}:\d{2})\}/.exec(s) || [])[1] || '';
+// A day list title `DD/MM/YY` as `20YY-MM-DD`, else ''.
+export const dayOf = title => { const m = /^(\d{2})\/(\d{2})\/(\d{2})$/.exec(title.trim()); return m ? `20${m[3]}-${m[2]}-${m[1]}` : ''; };
 
 export function isKanban(text) {
   const m = /^---\n([\s\S]*?)\n---/.exec(text);
@@ -131,6 +144,13 @@ export function insertCard(at, title) {
   return [{ from: at, to: at, insert: `- [ ] ${title.replace(/\s*\n\s*/g, ' ').trim()}\n` }];
 }
 
+// A `- [ ]` subtask after the card's last line, indented like its other subtasks (a tab when it has none).
+export function addSub(text, card, title) {
+  const b = text.slice(card.start, card.end), indent = (/\n([ \t]+)- /.exec(b) || [])[1] || '\t';
+  const line = `${indent}- [ ] ${title.replace(/\s*\n\s*/g, ' ').trim()}\n`;
+  return [{ from: card.end, to: card.end, insert: b.endsWith('\n') ? line : '\n' + line }];
+}
+
 // `top`: the board's `new-card-insertion-method` is prepend.
 export function addCard(text, lane, title, top = false) {
   return insertCard(top && lane.cards.length ? lane.cards[0].start : lane.insertAt, title);
@@ -159,6 +179,12 @@ export function duplicateCard(text, card) { return [{ from: card.end, to: card.e
 export function setDate(text, card, date) {
   const line = text.slice(card.start, card.lineEnd), tag = `@{${date}}`;
   return [{ from: card.start, to: card.lineEnd, insert: /@\{[^}]*\}/.test(line) ? line.replace(/@\{[^}]*\}/, tag) : line + ' ' + tag }];
+}
+
+// Tasks view: the card's `@{date}` and `@@{time}` at the end of its first line; an empty date clears both.
+export function setWhen(text, card, date, time = '') {
+  const line = text.slice(card.start, card.lineEnd).replace(/\s*@@?\{[^}]*\}/g, '');
+  return [{ from: card.start, to: card.lineEnd, insert: line + (date ? ` @{${date}}` + (time ? ` @@{${time}}` : '') : '') }];
 }
 
 // "New note from card": the card text becomes `[[name]]`, its trailing dates and tags stay.

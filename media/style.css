@@ -178,6 +178,92 @@ button.fold:hover, button.more:hover { color: var(--text); background: color-mix
 .table-view th { position: sticky; top: 0; background: var(--bg); color: var(--muted); font-weight: 600; }
 .table-view td.done { color: var(--muted); text-decoration: line-through; }
 
+/* tasks view: Google Tasks look */
+.tasks-view { display: flex; height: 100%; }
+.tasks-side { flex: 0 0 260px; overflow-y: auto; box-sizing: border-box; padding: 44px 10px 20px 12px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--line); }
+.tasks-side.shut { flex-basis: 40px; padding-left: 0; padding-right: 0; align-items: center; }
+.tasks-side .side-toggle { align-self: flex-start; background: none; border: 0; color: var(--muted); padding: 5px; margin: 0 0 6px 4px; border-radius: 6px; cursor: pointer; display: inline-flex; }
+.tasks-side.shut .side-toggle { align-self: center; margin-left: 0; }
+.tasks-side.shut .side-toggle svg { transform: rotate(180deg); }
+.tasks-side .side-toggle:hover { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+.tasks-side .all { display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-radius: 20px 0 0 20px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.tasks-side .lists-head { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; padding: 8px 6px 8px 14px; background: none; border: 0; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; border-radius: 20px 0 0 20px; }
+.tasks-side .lists-head.open svg { transform: rotate(180deg); }
+.tasks-side .list-row .fold svg { transition: transform 0.15s; }
+.tasks-side .list-row .fold.shut svg { transform: rotate(-90deg); }
+.tasks-side .list-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.tasks-side .list-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.tasks-side .list-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 20px 0 0 20px; cursor: pointer; }
+.tasks-side .list-row:hover, .tasks-side .lists-head:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.tasks-side .list-row input { margin: 0; width: 16px; height: 16px; accent-color: var(--text); cursor: pointer; flex: none; }
+.tasks-side .list-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tasks-side .list-row small { color: var(--muted); }
+.tasks-side .add-lane { display: flex; align-items: center; gap: 12px; margin-top: 10px; border: 0; border-radius: 20px 0 0 20px; padding: 8px 14px; text-align: left; color: var(--text); }
+.tasks-side .add-lane:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.tasks-side textarea { margin: 8px 0 0 12px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--accent); border-radius: 8px; padding: 8px; }
+.tasks-main { flex: 1; min-width: 0; overflow: auto; box-sizing: border-box; padding: 52px 8px 20px 20px; display: flex; align-items: flex-start; gap: 16px; }
+.tasks-main .tlist { display: block; flex: 0 0 360px; max-height: none; border: 0; border-radius: 16px; padding: 14px 18px 10px; background: color-mix(in srgb, var(--text) 5%, var(--bg)); }
+.tlist header { cursor: grab; margin: 0 0 4px; }
+.tlist.dragging, .tlist .gsec.dragging { opacity: 0.4; }
+.tlist .gsec { cursor: grab; border-radius: 4px; }
+.tlist .gsec.over { color: var(--accent); }
+.tlist .gsec.drop-before { box-shadow: 0 -2px 0 var(--accent); }
+.tlist .gsec.drop-after { box-shadow: 0 2px 0 var(--accent); }
+.tlist .card.task.over { box-shadow: 0 -2px 0 var(--accent); }
+.tasks-side .list-row.over { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.tlist header h3 { font-size: 1.2em; font-weight: 500; }
+.tlist header .more { visibility: hidden; }
+.tlist:hover header .more { visibility: visible; }
+.tlist .add { display: flex; align-items: center; gap: 14px; color: var(--accent); font-weight: 600; padding: 8px 2px; }
+.tlist .add:hover { color: var(--accent); }
+.tlist .cards { overflow: visible; margin: 0; padding: 0; }
+.card.task { position: relative; display: flex; gap: 14px; align-items: flex-start; background: none; border: 0; box-shadow: none; border-radius: 8px; padding: 8px 2px; margin: 0; cursor: default; }
+.card.task:hover { border: 0; box-shadow: none; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.card.task .body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.card.task.done .title, .card.task .sub.done span { color: var(--muted); text-decoration: line-through; }
+.card.task .sub { display: flex; gap: 10px; align-items: flex-start; margin-top: 6px; font-size: 0.93em; color: var(--muted); }
+.circle { flex: none; width: 20px; height: 20px; margin-top: 1px; padding: 0; border-radius: 50%; border: 2px solid var(--muted); background: none; color: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.circle .icon { width: 13px; height: 13px; }
+.circle:hover { color: var(--accent); border-color: var(--accent); }
+.done > .circle, .sub.done > .circle { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+.circle.none { border: 0; cursor: default; }
+.sub .circle { width: 16px; height: 16px; }
+.sub .circle .icon { width: 10px; height: 10px; }
+.card.task .chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--text); font: inherit; font-size: 0.9em; cursor: pointer; }
+.card.task .chip .icon { width: 14px; height: 14px; }
+.card.task .chip.past { color: #e93147; border-color: color-mix(in srgb, #e93147 50%, transparent); }
+/* the date and menu buttons float over the task's right edge on hover, so they take no width from the text */
+.card.task > .more { position: absolute; top: 6px; right: 4px; margin: 0; background: color-mix(in srgb, var(--text) 8%, var(--bg)); }
+.card.task > .more.pick { right: 30px; }
+.tlist .gsec { display: flex; align-items: center; gap: 4px; margin: 14px 0 4px -4px; font-size: 1.1em; font-weight: 600; color: var(--text); }
+.tlist .gsec small { color: var(--muted); font-weight: 400; font-size: 0.8em; margin-left: 4px; }
+.tlist .gsec .more { margin-left: auto; font-weight: 400; }
+.tlist .gsec .fold svg { transition: transform 0.15s; }
+.tlist .gsec.shut .fold svg { transform: rotate(-90deg); }
+.gpick { position: fixed; z-index: 30; width: 300px; padding: 14px 16px; border-radius: 16px; background: var(--vscode-menu-background, var(--bg)); color: var(--text); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); font: calc(var(--size) * 0.85) var(--sans); }
+.gpick .ghead { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.gpick .ghead span { flex: 1; font-weight: 600; padding-left: 6px; }
+.gpick .nav { background: none; border: 0; color: var(--text); padding: 6px; border-radius: 50%; cursor: pointer; display: inline-flex; }
+.gpick .nav:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.gpick .nav.prev svg { transform: rotate(180deg); }
+.gpick .ggrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.gpick .dow { font-size: 0.85em; font-weight: 600; padding: 6px 0; }
+.gpick .day { aspect-ratio: 1; border: 0; border-radius: 50%; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.gpick .day:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.gpick .day.out { color: var(--muted); opacity: 0.6; }
+.gpick .day.today { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
+.gpick .day.sel { background: var(--accent); color: var(--bg); }
+.gpick .gtime { display: flex; align-items: center; gap: 12px; margin: 12px 0; color: var(--muted); }
+.gpick .gtime input { flex: 1; font: inherit; color: var(--vscode-input-foreground); background: color-mix(in srgb, var(--text) 8%, transparent); border: 0; border-radius: 6px; padding: 8px 10px; color-scheme: dark light; }
+.gpick .gfoot { display: flex; align-items: center; gap: 6px; }
+.gpick .gfoot span { flex: 1; }
+.gpick .glink, .gpick .gdone { font: inherit; font-weight: 600; border: 0; border-radius: 18px; padding: 8px 16px; cursor: pointer; background: none; color: var(--accent); }
+.gpick .glink:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.gpick .gdone { background: var(--accent); color: var(--bg); }
+.tlist .done-toggle { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 4px; padding: 8px 2px; background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; border-radius: 8px; }
+.tlist .done-toggle svg { transform: rotate(-90deg); transition: transform 0.15s; }
+.tlist .done-toggle.open svg { transform: none; }
+
 .menu { position: fixed; z-index: 20; min-width: 190px; padding: 4px; border-radius: 8px; border: 1px solid var(--line); background: var(--vscode-menu-background, var(--bg)); color: var(--vscode-menu-foreground, var(--text)); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); font: calc(var(--size) * 0.82) var(--sans); max-height: 80vh; overflow-y: auto; }
 .menu button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
 .menu button:hover { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); color: var(--vscode-menu-selectionForeground, inherit); }

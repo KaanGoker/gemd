@@ -215,6 +215,7 @@ function provider(ctx) {
           panel.webview.postMessage({
             type: 'init', text: doc.getText(), fontSize: fontSize(), title: path.posix.basename(doc.uri.path, '.md'),
             folds: ctx.workspaceState.get('gemd.folds', {})[doc.uri.toString()] || [], outline: ctx.globalState.get('gemd.outline', false),
+            tasks: ctx.workspaceState.get('gemd.tasks', {})[doc.uri.toString()],
           });
           vscode.workspace.findFiles('**/*.md', EXCLUDE).then(files => panel.webview.postMessage({
             type: 'names', names: [...new Set(files.map(u => path.posix.basename(u.path, '.md')))].sort(),
@@ -237,6 +238,12 @@ function provider(ctx) {
           const all = { ...ctx.workspaceState.get('gemd.folds', {}) }, key = doc.uri.toString();
           if (m.lines.length) all[key] = m.lines.map(Number); else delete all[key];
           ctx.workspaceState.update('gemd.folds', all);
+        } else if (m.type === 'tasksState') {
+          // Lists hidden or folded in the tasks view, per note, outside the file.
+          const all = { ...ctx.workspaceState.get('gemd.tasks', {}) }, key = doc.uri.toString();
+          const st = { hidden: (m.state?.hidden || []).map(String), folded: (m.state?.folded || []).map(String), shut: (m.state?.shut || []).map(String), side: m.state?.side !== false };
+          if (st.hidden.length || st.folded.length || st.shut.length || !st.side) all[key] = st; else delete all[key];
+          ctx.workspaceState.update('gemd.tasks', all);
         } else if (m.type === 'outline') ctx.globalState.update('gemd.outline', !!m.open);
         else if (m.type === 'open') openLink(m.target, doc.uri);
         else if (m.type === 'warn') vscode.window.showWarningMessage(String(m.text));

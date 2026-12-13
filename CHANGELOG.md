@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.7
+
+- Tasks view (eye menu, View as tasks): a board shown as Google Tasks style lists. Each top list is one box with its sublists as sections. Circles complete a task, and completed tasks fold under Completed. The lists panel on the right shows or hides each list and folds to a thin strip.
+- Sections fold with their arrow and show their open count when folded. Each section has the list menu (dots button or right-click). An empty section stays visible, and Add sublist opens the new one for its name.
+- A date button on each task opens a date box with a month grid, a time field, Remove, Cancel and Done. It writes `@{date}` and `@@{time}`. Dates read Today, Tomorrow, Fri, Dec 4 or January 1, 2027.
+- A sublist named `DD/MM/YY` is a day, and its tasks show that day. A new task goes into the box's own list with no day. Picking a date moves it into that day's list; Remove moves it back.
+- Drag and drop: a task goes before another task, to the end of a section, onto another box or onto a list in the panel. Dragging a box title or a section name moves the list with its sublists.
+- Card menu: Add a subtask.
+
 ## 1.0.6
 
 - A dragged list goes before or after another list when you drop it near the edge (a blue line shows where), and becomes a sublist when you drop it in the middle.

@@ -1,4 +1,4 @@
-// Obsidian Kanban boards: lanes, cards, menus, drag and drop, list and table views, the toolbar.
+// Obsidian Kanban boards: lanes, cards, menus, drag and drop, list, table and tasks views, the toolbar.
 // Every action turns into kanban.mjs edits on the current text; the board then redraws from the new text.
 import * as K from './kanban.mjs';
 import { vscode, root, text, setText, note, follow, esc, inline, today } from './shared.js';
@@ -66,6 +66,10 @@ const ICONS = {
   dots: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
   grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  tasks: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',
+  addTask: '<path d="M21 11a9 9 0 1 0-8 9"/><path d="m8 11 3 3 5-6"/><path d="M19 15v6M16 18h6"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
   outline: '<path d="M21 12h-8M21 6H8M21 18h-8M3 6v4c0 1.1.9 2 2 2h3M3 10v6c0 1.1.9 2 2 2h3"/>',
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
@@ -159,11 +163,12 @@ function editCard(node, card) {
   inputIn(node, K.cardSource(text, card), '', v => edit(K.editCard(text, card, v)), Math.max(2, card.subs.length + 2));
 }
 
-function cardMenu(e, lane, card, s) {
+function cardMenu(e, lane, card, s, extra = []) {
   e.preventDefault();
   const moveTo = boardLanes().filter(l => l.start !== lane.start).map(l => ['board', lanePath(l), () => edit(K.moveCard(text, card, l, null, isComplete(s, l)))]);
   const del = ['trash', '!Delete card', () => edit(K.deleteCard(text, card))];
   const items = lane.archive ? [['board', 'Move to list', moveTo], '-', del] : [
+    ...extra,
     ['edit', 'Edit card', () => editCard(e.target.closest('.card') || e.target.closest('tr').cells[1], card)],
     ['note', 'New note from card', () => noteFromCard(card)],
     ['link', 'Copy link to card', () => {
@@ -372,6 +377,342 @@ function laneEl(lane, li, s, collapsed, drag) {
   return col;
 }
 
+// Tasks view, Google Tasks style: the lists on the left (a tick shows the list on the right),
+// one rounded box per shown top list, a circle completes a card, completed cards fold under "Completed".
+// Which lists are hidden or folded in the sidebar is kept by the host per note, never in the file.
+let hidden = new Set(), folded = new Set(), shut = new Set(), listsOpen = true, sideOpen = true;
+const openDone = new Set();
+export const setTasksState = (st = {}) => { hidden = new Set(st.hidden || []); folded = new Set(st.folded || []); shut = new Set(st.shut || []); sideOpen = st.side !== false; };
+const saveTasksState = () => vscode.postMessage({ type: 'tasksState', state: { hidden: [...hidden], folded: [...folded], shut: [...shut], side: sideOpen } });
+
+function circle(card) {
+  if (card.checked === null) return el('span', 'circle none');
+  const b = el('button', 'circle');
+  b.innerHTML = icon('check');
+  b.title = card.checked ? 'Mark not done' : 'Mark done';
+  b.onclick = () => edit(K.toggle(text, card.marker));
+  return b;
+}
+
+// Google-style date box (tasks view only): a month grid, a time field, Remove, Cancel and Done.
+let pickEl = null;
+const closePick = () => { pickEl?.remove(); pickEl = null; };
+addEventListener('mousedown', e => { if (pickEl && !pickEl.contains(e.target)) closePick(); });
+
+function datePicker(anchor, card, lane) {
+  closePick();
+  const cur = K.dateOf(card.text);
+  let sel = cur || K.dayOf(lane.title), [y, m] = (cur || today()).split('-').map(Number);
+  const box = pickEl = el('div', 'gpick');
+  box.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closePick(); };
+  const head = el('div', 'ghead'), label = el('span');
+  const prev = iconBtn('right', 'Previous month', 'nav prev'), next = iconBtn('right', 'Next month', 'nav');
+  head.append(label, prev, next);
+  const grid = el('div', 'ggrid');
+  const time = el('input');
+  time.type = 'time';
+  time.value = K.timeOf(card.text).padStart(5, '0').replace(/^0{5}$/, '');
+  const trow = el('label', 'gtime');
+  trow.innerHTML = icon('clock');
+  trow.append(time);
+  const rm = el('button', 'glink', 'Remove'), cancel = el('button', 'glink', 'Cancel'), done = el('button', 'gdone', 'Done');
+  rm.hidden = !cur;
+  const foot = el('div', 'gfoot');
+  foot.append(rm, el('span'), cancel, done);
+  const iso = dt => dt.toISOString().slice(0, 10);
+  const draw = () => {
+    label.textContent = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    grid.innerHTML = '';
+    for (const d of 'SMTWTFS') grid.append(el('span', 'dow', d));
+    const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    for (let i = 0; i < 42; i++) {
+      const dt = new Date(Date.UTC(y, m - 1, 1 - first + i)), d = iso(dt);
+      const b = el('button', 'day' + (dt.getUTCMonth() !== m - 1 ? ' out' : '') + (d === today() ? ' today' : '') + (d === sel ? ' sel' : ''), String(dt.getUTCDate()));
+      b.onclick = () => { sel = d; draw(); };
+      grid.append(b);
+    }
+  };
+  prev.onclick = () => { if (--m < 1) { m = 12; y--; } draw(); };
+  next.onclick = () => { if (++m > 12) { m = 1; y++; } draw(); };
+  const save = (d, t) => { closePick(); setWhen(card, lane, d, t); };
+  cancel.onclick = closePick;
+  rm.onclick = () => save('', '');
+  done.onclick = () => { if (sel) save(sel, time.value); else closePick(); };
+  draw();
+  box.append(head, grid, trow, foot);
+  document.body.append(box);
+  const r = anchor.getBoundingClientRect(), w = box.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(r.left, innerWidth - w.width - 8)) + 'px';
+  box.style.top = (r.bottom + 6 + w.height > innerHeight ? Math.max(8, r.top - w.height - 6) : r.bottom + 6) + 'px';
+}
+
+// A card in a day list (`DD/MM/YY`), or in a list that holds day lists (a week), moves to the day list of its new
+// date when one exists, like the /todo rule; a day-list card whose date is cleared goes back to the list above it.
+function setWhen(card, lane, d, t) {
+  edit(K.setWhen(text, card, d, t));
+  const lanes = boardLanes(), own = lanes.find(l => l.start === lane.start) || lane, isDay = !!K.dayOf(own.title);
+  const under = l => !!l.parent && (l.parent.start === own.start || under(l.parent));
+  const target = d ? lanes.find(l => K.dayOf(l.title) === d && (isDay || under(l))) : isDay && own.parent;
+  if (!target || target.start === own.start) return;
+  const moved = lanes.flatMap(l => l.cards).find(c => c.start === card.start);
+  if (moved) edit(K.moveCard(text, moved, target, null));
+}
+
+function taskEl(card, lane, s, drag) {
+  const node = el('article', 'card task' + (card.checked ? ' done' : ''));
+  node.dataset.search = searchKey(card);
+  // Drag a task onto another task to put it before that one, in that task's list.
+  node.draggable = true;
+  node.ondragstart = e => { e.stopPropagation(); drag.v = { card }; e.dataTransfer.effectAllowed = 'move'; node.classList.add('dragging'); };
+  node.ondragend = () => { node.classList.remove('dragging'); drag.v = null; clearTaskDrop(); };
+  node.ondragover = e => { if (!drag.v?.card) return; e.preventDefault(); e.stopPropagation(); clearTaskDrop(); node.classList.add('over'); };
+  node.ondragleave = () => node.classList.remove('over');
+  node.ondrop = e => {
+    if (!drag.v?.card) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearTaskDrop();
+    const d = drag.v.card;
+    drag.v = null;
+    if (d.start !== card.start) edit(K.moveCard(text, d, lane, card, isComplete(s, lane)));
+  };
+  node.ondblclick = e => { if (!e.target.closest('a,button')) editCard(node, card); };
+  const body = el('div', 'body');
+  const title = el('div', 'title');
+  title.innerHTML = inline(K.withoutDate(card.text).replace(/\s\^[\w-]+$/, ''));
+  body.append(title);
+  for (const sub of card.subs) {
+    const row = el('div', 'sub' + (sub.checked ? ' done' : ''));
+    const span = el('span');
+    span.innerHTML = inline(sub.text);
+    row.append(circle(sub), span);
+    body.append(row);
+  }
+  // A card in a day list shows that day like a due date, Google style.
+  const due = K.dateOf(card.text) || K.dayOf(lane.title), at = K.timeOf(card.text);
+  if (due) {
+    const chip = el('button', 'chip' + (due < today() && !card.checked ? ' past' : ''));
+    chip.innerHTML = icon('clock') + `<span>${esc(K.dueLabel(due, today()) + (at ? ', ' + at : ''))}</span>`;
+    chip.title = 'Change date';
+    chip.onclick = () => datePicker(chip, card, lane);
+    body.append(chip);
+  }
+  const date = iconBtn('date', due ? 'Change date' : 'Add date', 'more pick');
+  date.onclick = () => datePicker(date, card, lane);
+  const addSub = () => {
+    const spot = el('div');
+    body.insertBefore(spot, body.querySelector('.chip'));
+    inputIn(spot, '', 'Subtask, Enter to add, Esc to cancel', v => edit(K.addSub(text, card, v)), 1);
+  };
+  const extra = card.checked ? [] : [['plus', 'Add a subtask', addSub], '-'];
+  node.oncontextmenu = e => cardMenu(e, lane, card, s, extra);
+  const more = iconBtn('dots', 'Card menu (or right-click)', 'more');
+  more.onclick = e => cardMenu(e, lane, card, s, extra);
+  node.append(circle(card), body, date, more);
+  return node;
+}
+
+// One box per top list: its own cards, then each shown sublist (a named section, shown even when empty; a day list's
+// cards carry its day as a chip, an empty day list is left out), all completed cards folded at the bottom like Google Tasks.
+function taskList(top, li, lanes, s, drag) {
+  const under = l => !!l.parent && (l.parent === top || under(l.parent));
+  const parts = [[top, ''], ...lanes.filter(l => under(l) && !hidden.has(l.title))
+    .map(l => [l, K.dayOf(l.title) ? '' : l.title])];
+  const box = el('section', 'lane tlist');
+  box.dataset.start = top.start;
+  const head = el('header');
+  const title = el('h3', null, top.title);
+  title.ondblclick = () => editLane(title, top);
+  const more = iconBtn('dots', 'List menu', 'more');
+  more.onclick = e => laneMenu(e, top, li);
+  head.oncontextmenu = e => { e.preventDefault(); laneMenu(e, top, li); };
+  head.append(title, more);
+  // New tasks go on top, like Google Tasks, into the box's own list with no day; the date box puts one on a day.
+  const into = top;
+  // Drag the title to move the list with its sublists: near the box's left or right edge it goes before or after
+  // this box, in the middle it becomes this box's last sublist. A task dropped on the box joins the list new tasks go to.
+  head.draggable = true;
+  head.ondragstart = e => { drag.v = { lane: top, li }; e.dataTransfer.effectAllowed = 'move'; box.classList.add('dragging'); };
+  head.ondragend = () => { box.classList.remove('dragging'); drag.v = null; clearTaskDrop(); };
+  const zone = e => {
+    const r = box.getBoundingClientRect(), edge = Math.min(60, r.width / 4);
+    return e.clientX - r.left < edge ? 'before' : r.right - e.clientX < edge ? 'after' : top.level < 6 ? 'into' : 'after';
+  };
+  box.ondragover = e => {
+    const d = drag.v;
+    if (!d || (d.lane && ownTree(lanes, d.li, li))) return;
+    e.preventDefault();
+    drag.zone = d.lane ? zone(e) : 'into';
+    clearTaskDrop();
+    box.classList.add(drag.zone === 'into' ? 'over' : 'drop-' + drag.zone);
+  };
+  box.ondragleave = e => { if (!box.contains(e.relatedTarget)) box.classList.remove('over', 'drop-before', 'drop-after'); };
+  box.ondrop = e => {
+    e.preventDefault();
+    clearTaskDrop();
+    const d = drag.v;
+    drag.v = null;
+    if (d?.card) edit(K.moveCard(text, d.card, into, null, isComplete(s, into)));
+    else if (d?.lane && !ownTree(lanes, d.li, li)) {
+      const end = li + K.subtreeSize(lanes, li);
+      moveBlock(lanes, d.li, drag.zone === 'before' ? li : end, drag.zone === 'into' ? top.level + 1 : top.level);
+    }
+  };
+  const add = el('button', 'add');
+  add.innerHTML = icon('addTask') + '<span>Add a task</span>';
+  add.onclick = () => inputIn(add, '', into === top ? 'Title, Enter to add, Esc to cancel' : `Title (goes to ${into.title}), Enter to add`, v => edit(K.addCard(text, into, v, true)), 1);
+  box.append(head, add);
+  // A section folded with its arrow shows only its name and open count; its own sublists hide with it.
+  const inShut = l => !!l.parent && l.parent !== top && (shut.has(l.parent.title) || inShut(l.parent));
+  for (const [lane, label] of parts) {
+    if (inShut(lane)) continue;
+    const open = lane.cards.filter(c => !c.checked);
+    if (!open.length && !label) continue; // a named sublist shows even when empty
+    if (label) box.append(sectionEl(lane, label, lanes, s, drag, open.length));
+    if (label && shut.has(lane.title)) continue;
+    const list = el('div', 'cards');
+    for (const c of open) list.append(taskEl(c, lane, s, drag));
+    // A task dropped below the last task of a section goes to the end of that section's list.
+    list.ondragover = e => { if (!drag.v?.card) return; e.preventDefault(); e.stopPropagation(); clearTaskDrop(); box.classList.add('over'); };
+    list.ondrop = e => {
+      if (!drag.v?.card) return;
+      e.preventDefault();
+      e.stopPropagation();
+      clearTaskDrop();
+      const d = drag.v.card;
+      drag.v = null;
+      edit(K.moveCard(text, d, lane, null, isComplete(s, lane)));
+    };
+    box.append(list);
+  }
+  const done = parts.flatMap(([lane]) => lane.cards.filter(c => c.checked).map(c => [c, lane]));
+  if (done.length) {
+    const open = openDone.has(top.title);
+    const t = el('button', 'done-toggle' + (open ? ' open' : ''));
+    t.innerHTML = icon('chevron') + `<span>Completed (${done.length})</span>`;
+    t.onclick = () => { if (open) openDone.delete(top.title); else openDone.add(top.title); showBoard(); };
+    box.append(t);
+    if (open) for (const [c, lane] of done) box.append(taskEl(c, lane, s, drag));
+  }
+  if (renameNext === li) { renameNext = null; setTimeout(() => editLane(title, top)); }
+  return box;
+}
+
+// `li` is the dragged list's index: is `at` that list or one of its sublists?
+const ownTree = (lanes, li, at) => at >= li && at < li + K.subtreeSize(lanes, li);
+
+const clearTaskDrop = () => { for (const o of root.querySelectorAll('.over, .drop-before, .drop-after')) o.classList.remove('over', 'drop-before', 'drop-after'); };
+
+// A named sublist inside a box: drag its name to move it with its own sublists; a list dropped on it goes before or
+// after it (upper or lower half) at its level, a task dropped on it goes to the end of that sublist.
+function sectionEl(lane, label, lanes, s, drag, n) {
+  const closed = shut.has(lane.title);
+  const sec = el('div', 'gsec' + (closed ? ' shut' : ''));
+  const fold = iconBtn('chevron', closed ? 'Expand' : 'Collapse', 'fold');
+  fold.onclick = e => { e.stopPropagation(); if (closed) shut.delete(lane.title); else shut.add(lane.title); saveTasksState(); showBoard(); };
+  sec.append(fold, el('span', null, label));
+  if (closed && n) sec.append(el('small', null, String(n)));
+  const li = lanes.indexOf(lane);
+  // The same list menu as a box (rename, add, move, archive, delete): dots button or right-click.
+  const more = iconBtn('dots', 'List menu', 'more');
+  more.onclick = e => { e.stopPropagation(); laneMenu(e, lane, li); };
+  sec.oncontextmenu = e => { e.preventDefault(); laneMenu(e, lane, li); };
+  sec.append(more);
+  sec.draggable = true;
+  sec.ondragstart = e => { e.stopPropagation(); drag.v = { lane, li }; e.dataTransfer.effectAllowed = 'move'; sec.classList.add('dragging'); };
+  sec.ondragend = () => { sec.classList.remove('dragging'); drag.v = null; clearTaskDrop(); };
+  const half = e => { const r = sec.getBoundingClientRect(); return e.clientY < r.top + r.height / 2 ? 'before' : 'after'; };
+  sec.ondragover = e => {
+    const d = drag.v;
+    if (!d || (d.lane && ownTree(lanes, d.li, li))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearTaskDrop();
+    sec.classList.add(d.card ? 'over' : 'drop-' + half(e));
+  };
+  sec.ondragleave = () => sec.classList.remove('over', 'drop-before', 'drop-after');
+  sec.ondrop = e => {
+    const d = drag.v;
+    if (!d) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearTaskDrop();
+    drag.v = null;
+    if (d.card) edit(K.moveCard(text, d.card, lane, null, isComplete(s, lane)));
+    else if (!ownTree(lanes, d.li, li)) moveBlock(lanes, d.li, half(e) === 'before' ? li : li + K.subtreeSize(lanes, li), lane.level);
+  };
+  // Double-click renames; a sublist just made with Add sublist opens for its name.
+  sec.ondblclick = () => editLane(sec, lane);
+  if (renameNext === li) { renameNext = null; setTimeout(() => editLane(sec, lane)); }
+  return sec;
+}
+
+function tasksView(lanes, s) {
+  const wrap = el('div', 'tasks-view');
+  // The lists panel sits on the right and folds to a thin strip with one button.
+  const side = el('nav', 'tasks-side' + (sideOpen ? '' : ' shut'));
+  const toggle = iconBtn('right', sideOpen ? 'Hide lists' : 'Show lists', 'side-toggle');
+  toggle.onclick = () => { sideOpen = !sideOpen; saveTasksState(); showBoard(); };
+  side.append(toggle);
+  const all = el('div', 'all');
+  all.innerHTML = icon('tasks') + '<span>All tasks</span>';
+  const head = el('button', 'lists-head' + (listsOpen ? ' open' : ''));
+  head.innerHTML = '<span>Lists</span>' + icon('chevron');
+  head.onclick = () => { listsOpen = !listsOpen; showBoard(); };
+  side.append(all, head);
+  const main = el('div', 'tasks-main');
+  const top = Math.min(...lanes.map(l => l.level));
+  const inFolded = l => !!l.parent && (folded.has(l.parent.title) || inFolded(l.parent));
+  // One drag for the whole view: a task ({card}) or a list with its sublists ({lane, li}), from a box or the sidebar.
+  const drag = { v: null, zone: 'into' };
+  lanes.forEach((lane, li) => {
+    if (listsOpen && !inFolded(lane)) side.append(listRow(lane, li));
+    if (!lane.parent && !hidden.has(lane.title)) main.append(taskList(lane, li, lanes, s, drag));
+  });
+  renameNext = null; // a new day sublist has no header to rename in
+  // A sidebar row: fold arrow (lists with sublists), tick, name, open count; drag it to move the list and its sublists.
+  // A list dropped on a row goes before or after it; a task dropped on a row goes to the end of that list.
+  function listRow(lane, li) {
+    const row = el('label', 'list-row');
+    row.style.paddingLeft = 4 + (lane.level - top) * 16 + 'px';
+    const kids = K.subtreeSize(lanes, li) > 1;
+    const fold = iconBtn('chevron', folded.has(lane.title) ? 'Expand' : 'Collapse', 'fold' + (folded.has(lane.title) ? ' shut' : ''));
+    fold.style.visibility = kids ? '' : 'hidden';
+    fold.onclick = e => { e.preventDefault(); if (folded.has(lane.title)) folded.delete(lane.title); else folded.add(lane.title); saveTasksState(); showBoard(); };
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = !hidden.has(lane.title);
+    box.onchange = () => { if (box.checked) hidden.delete(lane.title); else hidden.add(lane.title); saveTasksState(); showBoard(); };
+    row.append(fold, box, el('span', 'name', lane.title), el('small', null, String(lane.cards.filter(c => !c.checked).length)));
+    row.draggable = true;
+    const half = e => { const r = row.getBoundingClientRect(); return e.clientY < r.top + r.height / 2 ? 'before' : 'after'; };
+    const own = () => !!drag.v?.lane && ownTree(lanes, drag.v.li, li);
+    row.ondragstart = e => { drag.v = { lane, li }; e.dataTransfer.effectAllowed = 'move'; };
+    row.ondragend = () => { drag.v = null; clearTaskDrop(); };
+    row.ondragover = e => { if (!drag.v || own()) return; e.preventDefault(); clearTaskDrop(); row.classList.add(drag.v.card ? 'over' : 'drop-' + half(e)); };
+    row.ondragleave = () => row.classList.remove('over', 'drop-before', 'drop-after');
+    row.ondrop = e => {
+      e.preventDefault();
+      clearTaskDrop();
+      const d = drag.v;
+      drag.v = null;
+      if (d?.card) edit(K.moveCard(text, d.card, lane, null, isComplete(s, lane)));
+      else if (d?.lane && !ownTree(lanes, d.li, li)) moveBlock(lanes, d.li, half(e) === 'before' ? li : li + K.subtreeSize(lanes, li), lane.level);
+    };
+    return row;
+  }
+  if (listsOpen) {
+    const add = el('button', 'add-lane');
+    add.innerHTML = icon('add') + '<span>Create new list</span>';
+    add.onclick = () => inputIn(add, '', 'List name, Enter to add', v => edit(K.addLane(text, v.replace(/\s*\n\s*/g, ' '))), 1);
+    side.append(add);
+  }
+  if (!sideOpen) side.replaceChildren(toggle);
+  wrap.append(main, side);
+  wrap.onclick = e => { const a = e.target.closest('a[data-target],a[data-href]'); if (a) follow(a); };
+  return wrap;
+}
+
 function tableView(lanes, s) {
   const wrap = el('div', 'table-view');
   const table = el('table');
@@ -425,14 +766,16 @@ function dropper(lanes, s) {
 export function showBoard() {
   if (pendingText != null) { setText(pendingText); pendingText = null; }
   closeMenu();
-  const scroll = root.querySelector('.board, .table-view');
+  const scroll = root.querySelector('.board, .table-view, .tasks-main');
   const pos = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
   root.innerHTML = '';
   const s = K.settings(text), all = K.parse(text), lanes = all.filter(l => !l.archive);
-  const kind = ['list', 'table'].includes(s['kanban-plugin']) ? s['kanban-plugin'] : 'board';
+  const kind = ['list', 'table', 'tasks'].includes(s['kanban-plugin']) ? s['kanban-plugin'] : 'board';
   root.className = 'board-root view-' + kind;
   if (kind === 'table') {
     root.append(tableView(lanes, s));
+  } else if (kind === 'tasks') {
+    root.append(tasksView(lanes, s));
   } else {
     const board = el('div', 'board');
     if (s['lane-width']) board.style.setProperty('--lane', s['lane-width'] + 'px');
@@ -461,7 +804,7 @@ export function showBoard() {
   for (const c of s['tag-colors'] || []) for (const t of root.querySelectorAll('.tag')) {
     if (t.textContent === c.tagKey) Object.assign(t.style, { color: c.color || '', background: c.backgroundColor || '' });
   }
-  const sc = root.firstChild;
+  const sc = root.querySelector('.board, .table-view, .tasks-main');
   [sc.scrollLeft, sc.scrollTop] = pos;
   applyFilter();
 }
@@ -490,6 +833,7 @@ export function toolbar(toggleMode) {
       ['board', 'View as board', set('board')],
       ['text', 'View as list', set('list')],
       ['sort', 'View as table', set('table')],
+      ['tasks', 'View as tasks', set('tasks')],
       '-',
       ['archive', showArchive ? 'Hide archive' : 'Show archive', () => { showArchive = !showArchive; showBoard(); }],
     ]);
