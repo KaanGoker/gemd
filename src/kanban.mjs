@@ -278,11 +278,15 @@ export function moveFlags(fold, li, n, to, len = Math.max(fold.length, to)) {
   return order.map(i => fold[i]);
 }
 
-// Sort the cards of a lane by 'text' or 'date' (cards without a date last); blank lines between cards are dropped.
-export function sortLane(text, lane, by) {
+// Sort the cards of a lane by 'text' or 'date', `dir` 'asc' or 'desc' (cards without a date last either way, A to Z
+// among themselves); blank lines between cards are dropped.
+export function sortLane(text, lane, by, dir = 'asc') {
   if (lane.cards.length < 2) return [];
-  const key = c => by === 'date' ? (dateOf(c.text) || '9999') + c.text.toLowerCase() : c.text.toLowerCase();
-  const sorted = [...lane.cards].sort((a, b) => key(a).localeCompare(key(b)));
+  const sign = dir === 'desc' ? -1 : 1, low = c => c.text.toLowerCase();
+  const cmp = by === 'date'
+    ? (a, b) => { const x = dateOf(a.text), y = dateOf(b.text); return !x !== !y ? (x ? -1 : 1) : x !== y ? x.localeCompare(y) * sign : low(a).localeCompare(low(b)); }
+    : (a, b) => low(a).localeCompare(low(b)) * sign;
+  const sorted = [...lane.cards].sort(cmp);
   const from = lane.cards[0].start, to = lane.cards.at(-1).end;
   // Loose text between cards would be dropped by the rewrite, so such a lane is not sorted.
   let rest = text.slice(from, to);

@@ -2,7 +2,7 @@
   "name": "gemd-notes",
   "displayName": "Gemd: Obsidian Notes and Kanban for VS Code and Cursor",
   "description": "Edit your Obsidian vault in VS Code and Cursor: live preview, wikilinks, backlinks, callouts, math and Kanban boards.",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "publisher": "kaangoker",
   "author": {
     "name": "Kaan Goker"
@@ -127,6 +127,22 @@
       {
         "command": "gemd.insertTemplate",
         "title": "Gemd: Insert Template"
+      },
+      {
+        "command": "gemd.whatsNew",
+        "title": "Gemd: What's New"
+      },
+      {
+        "command": "gemd.openDemo",
+        "title": "Gemd: Open Demo Vault"
+      },
+      {
+        "command": "gemd.demoChange",
+        "title": "Gemd: Simulate an Agent Edit"
+      },
+      {
+        "command": "gemd.demoOpen",
+        "title": "Gemd: Open Demo Note"
       }
     ],
     "mcpServerDefinitionProviders": [
@@ -153,6 +169,12 @@
           "command": "gemd.open",
           "when": "resourceExtname == .md",
           "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "gemd.demoOpen",
+          "when": "false"
         }
       ]
     },
@@ -255,6 +277,93 @@
             "completionEvents": [
               "onCommand:gemd.newBoard"
             ]
+          }
+        ]
+      },
+      {
+        "id": "gemd.whatsNew",
+        "title": "What's new in Gemd 1.1",
+        "description": "Everything new since 1.0.7, one step at a time, tried in a demo vault.",
+        "steps": [
+          {
+            "id": "gemd.new.open",
+            "title": "Find Gemd, open your vault in it",
+            "description": "Gemd has a clearer store name, asks once per vault whether notes should open in Gemd, and adds Open in Gemd to the Explorer menu. Start the tour in the demo vault, a small sample vault copied fresh for you.\n[Open Demo Vault](command:gemd.openDemo)",
+            "media": {
+              "markdown": "media/walkthrough/new/01-open.md"
+            }
+          },
+          {
+            "id": "gemd.new.lists",
+            "title": "Bullets and nested lists",
+            "description": "A dash now shows as a bullet, also on the line you edit. Nested lists sit further in per level, each level with its own mark.\n[Open Lists.md](command:gemd.demoOpen?%5B%22Lists.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/02-lists.md"
+            }
+          },
+          {
+            "id": "gemd.new.tasks",
+            "title": "Tasks view: Today, Tomorrow, Pick date",
+            "description": "After Add a task, pick Today, Tomorrow or any date right under the new task. A task in a day list shows that day as a chip.\n[Open the demo board](command:gemd.demoOpen?%5B%22Boards%2FTasks.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/03-tasks.md"
+            }
+          },
+          {
+            "id": "gemd.new.group",
+            "title": "Group by date",
+            "description": "Show a box's open tasks under Today, Tomorrow and After. It only changes the view; drop a task on Today or Tomorrow to give it that day.\n[Open the demo board](command:gemd.demoOpen?%5B%22Boards%2FTasks.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/04-group.md"
+            }
+          },
+          {
+            "id": "gemd.new.sort",
+            "title": "Sort in the tasks view",
+            "description": "Each box sorts by My order, date (soonest or latest first) or title. The day of a day list counts as the date, and the file never changes. Board view sorts now go both ways.\n[Open the demo board](command:gemd.demoOpen?%5B%22Boards%2FTasks.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/05-sort.md"
+            }
+          },
+          {
+            "id": "gemd.new.changes",
+            "title": "What did the agent change?",
+            "description": "Changes made on disk by an agent show as marks, with an N changes list, Revert and Mark as seen. Try it with a pretend agent edit.\n[Simulate an Agent Edit](command:gemd.demoChange)",
+            "media": {
+              "markdown": "media/walkthrough/new/06-changes.md"
+            }
+          },
+          {
+            "id": "gemd.new.hidden",
+            "title": "Hidden text warning",
+            "description": "Invisible characters that can steer an AI agent show as red marks and in the Problems panel, with hidden tag text spelled out.\n[Open Hidden Text.md](command:gemd.demoOpen?%5B%22Hidden%20Text.md%22%5D)\n[Scan Vault for Hidden Text](command:gemd.scanHidden)",
+            "media": {
+              "markdown": "media/walkthrough/new/07-hidden.md"
+            }
+          },
+          {
+            "id": "gemd.new.mcp",
+            "title": "The MCP server for agents",
+            "description": "Agents can search and read notes and move or tick cards through Gemd's own MCP server, with the same byte-exact edits as the editor. VS Code finds it by itself; Copy MCP Setup covers Claude Code and Cursor.\n[Copy MCP Setup](command:gemd.copyMcpConfig)",
+            "media": {
+              "markdown": "media/walkthrough/new/08-mcp.md"
+            }
+          },
+          {
+            "id": "gemd.new.links",
+            "title": "Obsidian links, daily notes, templates",
+            "description": "Links work in any case and with Obsidian's path rules. Open today's daily note and insert templates with your Obsidian settings.\n[Open Links Demo.md](command:gemd.demoOpen?%5B%22Links%20Demo.md%22%5D)\n[Open Today's Daily Note](command:gemd.openToday)\n[Insert Template](command:gemd.insertTemplate)",
+            "media": {
+              "markdown": "media/walkthrough/new/09-links.md"
+            }
+          },
+          {
+            "id": "gemd.new.safety",
+            "title": "Byte-safety tests",
+            "description": "Every edit Gemd makes is tested to change only the bytes it should, on real-world Markdown and on random edits, on Windows, macOS and Linux.\n[Open Byte Safety.md](command:gemd.demoOpen?%5B%22Byte%20Safety.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/10-safety.md"
+            }
           }
         ]
       }

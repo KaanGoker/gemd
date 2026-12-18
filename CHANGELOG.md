@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.2
+
+- Tasks view: Sort by in a box's menu is now a view setting of that box: My order (the file order), Date: soonest first, Date: latest first, or Title A to Z. A check marks the current choice. The file is never changed.
+- The sort covers every open task of the box, the tasks in its day lists too (a task's date is its own date, else its day list's day). Tasks without a date go last. Named sections sort inside themselves, and with Group by date on, the sort applies inside each date group.
+- In a sorted box a task cannot be dropped between two others, because the sort decides its place. Dropping it on the box, a section name, a date heading or a side list row still moves it.
+- Board view: Sort by now goes both ways: Date, oldest first or newest first, and Card text A to Z or Z to A. Cards without a date stay last.
+- New "What's new in Gemd 1.1" tour, one step per change with a Try it page. It shows once after the update; command Gemd: What's New opens it any time.
+- New command Gemd: Open Demo Vault opens a fresh copy of a sample vault in a new window, with a tasks board dated for today and tomorrow, a note with hidden text, daily note and template settings. Gemd: Simulate an Agent Edit changes a note and the board on disk inside the demo vault, to try the change marks without an agent.
+
 ## 1.1.1
 
 - Ctrl+I on a word inside `**bold**` makes it `***bold italic***` like Obsidian, instead of dropping a star. Ctrl+B inside `*italic*` works the same way.

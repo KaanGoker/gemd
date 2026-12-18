@@ -224,13 +224,13 @@ for (const { name, text } of boards) {
   });
 
   test(`${name}: sort keeps every card block, settings edits stay in the JSON`, () => {
-    for (const lane of lanes) for (const by of ['text', 'date']) {
-      const ch = K.sortLane(text, lane, by);
+    for (const lane of lanes) for (const by of ['text', 'date']) for (const dir of ['asc', 'desc']) {
+      const ch = K.sortLane(text, lane, by, dir);
       if (!ch.length) continue;
       confined(ch, [[lane.cards[0].start, lane.cards.at(-1).end]], lane.title);
       const t = K.apply(text, ch), after = K.parse(t).find(l => l.start === lane.start);
       assert.deepEqual(after.cards.map(c => block(t, c)).sort(), lane.cards.map(c => block(text, c)).sort());
-      assert.deepEqual(K.sortLane(t, after, by).length ? K.apply(t, K.sortLane(t, after, by)) : t, t, 'sort is idempotent');
+      assert.deepEqual(K.sortLane(t, after, by, dir).length ? K.apply(t, K.sortLane(t, after, by, dir)) : t, t, 'sort is idempotent');
     }
     const m = /%% kanban:settings\s*```\s*([\s\S]*?)\s*```/.exec(text);
     if (!m) {

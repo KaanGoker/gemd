@@ -2,6 +2,7 @@
 // Every action turns into kanban.mjs edits on the current text; the board then redraws from the new text.
 import * as K from './kanban.mjs';
 import { GROUPS, groupByDate, plusDays } from './dategroups.mjs';
+import { SORTS, sortTasks } from './tasksort.mjs';
 import { vscode, root, text, setText, note, follow, esc, inline, today } from './shared.js';
 import { ownEdit, cardChanged } from './review.js';
 
@@ -207,8 +208,9 @@ function moveBlock(lanes, li, to, level) {
 }
 
 // `li` is the lane's index among the board lanes, which Obsidian's `list-collapse` flags follow.
-function laneMenu(e, lane, li, extra = []) {
-  const sort = by => () => edit(K.sortLane(text, lane, by));
+// `sortItems` replaces the file sort (the tasks view sorts the view, not the file).
+function laneMenu(e, lane, li, extra = [], sortItems = null) {
+  const sort = (by, dir) => () => edit(K.sortLane(text, lane, by, dir));
   const lanes = boardLanes(), n = K.subtreeSize(lanes, li), pi = lanes.findIndex(l => l.start === lane.parent?.start);
   const add = (at, level) => () => { renameNext = at; edit([...K.addLane(text, 'New list', lanes[at] || null, level), ...K.foldSplice(text, at, 0, 1)]); };
   // A list can go into any list outside its own subtree; it becomes the last sublist there.
@@ -228,7 +230,9 @@ function laneMenu(e, lane, li, extra = []) {
     ['archive', 'Archive list', () => edit([...K.archiveLane(text, lane), ...K.foldSplice(text, li, n)])],
     ['trash', n > 1 ? '!Delete list and its sublists' : '!Delete list', () => edit([...K.deleteLane(text, lane), ...K.foldSplice(text, li, n)])],
     '-',
-    ['sort', 'Sort by', [['text', 'Card text', sort('text')], ['date', 'Date', sort('date')]]],
+    ['sort', 'Sort by', sortItems || [
+      ['date', 'Date, oldest first', sort('date', 'asc')], ['date', 'Date, newest first', sort('date', 'desc')],
+      ['text', 'Card text A to Z', sort('text', 'asc')], ['text', 'Card text Z to A', sort('text', 'desc')]]],
     ...extra,
   ]);
 }
@@ -390,9 +394,11 @@ function laneEl(lane, li, s, collapsed, drag) {
 let hidden = new Set(), folded = new Set(), shut = new Set(), listsOpen = true, sideOpen = true;
 // Boxes grouped by date (top list titles) and folded date groups (`list title` + newline + group key).
 let groups = new Set(), gshut = new Set();
+// Sort by per box (top list title to a tasksort key); a box not in it keeps My order (file order).
+let sorts = new Map();
 const openDone = new Set();
-export const setTasksState = (st = {}) => { hidden = new Set(st.hidden || []); folded = new Set(st.folded || []); shut = new Set(st.shut || []); sideOpen = st.side !== false; groups = new Set(st.groups || []); gshut = new Set(st.gshut || []); };
-const saveTasksState = () => vscode.postMessage({ type: 'tasksState', state: { hidden: [...hidden], folded: [...folded], shut: [...shut], side: sideOpen, groups: [...groups], gshut: [...gshut] } });
+export const setTasksState = (st = {}) => { hidden = new Set(st.hidden || []); folded = new Set(st.folded || []); shut = new Set(st.shut || []); sideOpen = st.side !== false; groups = new Set(st.groups || []); gshut = new Set(st.gshut || []); sorts = new Map(Object.entries(st.sort || {})); };
+const saveTasksState = () => vscode.postMessage({ type: 'tasksState', state: { hidden: [...hidden], folded: [...folded], shut: [...shut], side: sideOpen, groups: [...groups], gshut: [...gshut], sort: Object.fromEntries(sorts) } });
 
 function circle(card) {
   if (card.checked === null) return el('span', 'circle none');
@@ -490,7 +496,8 @@ function setWhen(card, lane, d, t) {
   if (moved) edit(K.moveCard(text, moved, target, null));
 }
 
-function taskEl(card, lane, s, drag) {
+// In a sorted box a task takes no drop of its own (its place comes from the sort): the drop falls through to its list.
+function taskEl(card, lane, s, drag, sorted = false) {
   const node = el('article', 'card task' + (card.checked ? ' done' : ''));
   if (cardChanged(text, card)) node.classList.add('changed');
   node.dataset.search = searchKey(card);
@@ -498,10 +505,10 @@ function taskEl(card, lane, s, drag) {
   node.draggable = true;
   node.ondragstart = e => { e.stopPropagation(); drag.v = { card }; e.dataTransfer.effectAllowed = 'move'; node.classList.add('dragging'); };
   node.ondragend = () => { node.classList.remove('dragging'); drag.v = null; clearTaskDrop(); };
-  node.ondragover = e => { if (!drag.v?.card) return; e.preventDefault(); e.stopPropagation(); clearTaskDrop(); node.classList.add('over'); };
+  node.ondragover = e => { if (!drag.v?.card || sorted) return; e.preventDefault(); e.stopPropagation(); clearTaskDrop(); node.classList.add('over'); };
   node.ondragleave = () => node.classList.remove('over');
   node.ondrop = e => {
-    if (!drag.v?.card) return;
+    if (!drag.v?.card || sorted) return;
     e.preventDefault();
     e.stopPropagation();
     clearTaskDrop();
@@ -559,10 +566,12 @@ function taskList(top, li, lanes, s, drag) {
   title.ondblclick = () => editLane(title, top);
   const more = iconBtn('dots', 'List menu', 'more');
   // Group by date is a view switch per box, kept by the host like hidden and folded lists, never in the file.
-  const grouped = groups.has(top.title);
+  const grouped = groups.has(top.title), mode = sorts.get(top.title) || '';
   const extra = ['-', [grouped ? 'check' : 'date', 'Group by date', () => { if (grouped) groups.delete(top.title); else groups.add(top.title); saveTasksState(); showBoard(); }]];
-  more.onclick = e => laneMenu(e, top, li, extra);
-  head.oncontextmenu = e => { e.preventDefault(); laneMenu(e, top, li, extra); };
+  // Sort by is a view setting of the box too: it orders the open tasks of the box, its day lists included.
+  const sortItems = SORTS.map(o => [o.key === mode ? 'check' : 'blank', o.name, () => { if (o.key) sorts.set(top.title, o.key); else sorts.delete(top.title); saveTasksState(); showBoard(); }]);
+  more.onclick = e => laneMenu(e, top, li, extra, sortItems);
+  head.oncontextmenu = e => { e.preventDefault(); laneMenu(e, top, li, extra, sortItems); };
   head.append(title, more);
   // New tasks go on top, like Google Tasks, into the box's own list with no day; the date box puts one on a day.
   const into = top;
@@ -601,12 +610,12 @@ function taskList(top, li, lanes, s, drag) {
   box.append(head, add);
   // A section folded with its arrow shows only its name and open count; its own sublists hide with it.
   const inShut = l => !!l.parent && l.parent !== top && (shut.has(l.parent.title) || inShut(l.parent));
-  if (grouped) dateGroups(box, parts, inShut, lanes, s, drag);
+  if (grouped || mode) dateGroups(box, parts, inShut, lanes, s, drag, grouped, mode, sortItems);
   else for (const [lane, label] of parts) {
     if (inShut(lane)) continue;
     const open = lane.cards.filter(c => !c.checked);
     if (!open.length && !label) continue; // a named sublist shows even when empty
-    if (label) box.append(sectionEl(lane, label, lanes, s, drag, open.length));
+    if (label) box.append(sectionEl(lane, label, lanes, s, drag, open.length, sortItems));
     if (label && shut.has(lane.title)) continue;
     const list = el('div', 'cards');
     for (const c of open) list.append(taskEl(c, lane, s, drag));
@@ -639,7 +648,9 @@ function taskList(top, li, lanes, s, drag) {
 // Grouped box: the box's own tasks and its day lists form one run, each named section starts its own run (its day
 // lists join it). A run shows its undated tasks first with no heading, then Today (with overdue), Tomorrow and After.
 // Dropping a task on Today or Tomorrow sets that date, the user's choice; After takes no drop, it names no day.
-function dateGroups(box, parts, inShut, lanes, s, drag) {
+// Not grouped but sorted (`mode`): each run is one list in sort order. Grouped and sorted: the sort applies inside
+// each group. A sorted run takes drops on its list only: a task goes to the end of the run's list (no reorder).
+function dateGroups(box, parts, inShut, lanes, s, drag, grouped = true, mode = '', sortItems = null) {
   const runs = [];
   for (const [lane, label] of parts) {
     if (inShut(lane)) continue;
@@ -648,10 +659,14 @@ function dateGroups(box, parts, inShut, lanes, s, drag) {
   }
   const now = today(), dayFor = { '': null, today: now, tomorrow: plusDays(now, 1), after: null };
   const dueOf = x => K.dateOf(x.c.text) || K.dayOf(x.lane.title);
+  const whenOf = x => { const d = dueOf(x), t = K.timeOf(x.c.text); return d && t ? d + ' ' + t.padStart(5, '0') : d; };
+  const titleOf = x => K.withoutDate(x.c.text);
   for (const run of runs) {
-    if (run.label) box.append(sectionEl(run.lane, run.label, lanes, s, drag, run.lane.cards.filter(c => !c.checked).length));
+    if (run.label) box.append(sectionEl(run.lane, run.label, lanes, s, drag, run.lane.cards.filter(c => !c.checked).length, sortItems));
     if (run.label && shut.has(run.lane.title)) continue;
-    for (const g of groupByDate(run.items, dueOf, now)) {
+    const gs = grouped ? groupByDate(run.items, dueOf, now) : run.items.length ? [{ key: '', items: run.items }] : [];
+    for (const g of gs) {
+      if (mode) g.items = sortTasks(g.items, mode, whenOf, titleOf);
       const d = dayFor[g.key], key = run.lane.title + '\n' + g.key, closed = gshut.has(key), takes = !g.key || !!d;
       const over = (e, target) => {
         if (!drag.v?.card) return;
@@ -669,7 +684,7 @@ function dateGroups(box, parts, inShut, lanes, s, drag) {
         clearTaskDrop();
         const c = drag.v.card, own = lanes.find(l => l.cards.some(x => x.start === c.start));
         drag.v = null;
-        if (!d) edit(K.moveCard(text, c, run.lane, null, isComplete(s, run.lane)));
+        if (!d) { if (!(mode && run.items.some(x => x.c.start === c.start))) edit(K.moveCard(text, c, run.lane, null, isComplete(s, run.lane))); }
         else if (own) setWhen(c, own, d, K.timeOf(c.text));
       };
       if (g.key) {
@@ -684,7 +699,7 @@ function dateGroups(box, parts, inShut, lanes, s, drag) {
         if (closed) continue;
       }
       const list = el('div', 'cards');
-      for (const x of g.items) list.append(taskEl(x.c, x.lane, s, drag));
+      for (const x of g.items) list.append(taskEl(x.c, x.lane, s, drag, !!mode));
       list.ondragover = e => over(e, box);
       list.ondrop = drop;
       box.append(list);
@@ -699,7 +714,7 @@ const clearTaskDrop = () => { for (const o of root.querySelectorAll('.over, .dro
 
 // A named sublist inside a box: drag its name to move it with its own sublists; a list dropped on it goes before or
 // after it (upper or lower half) at its level, a task dropped on it goes to the end of that sublist.
-function sectionEl(lane, label, lanes, s, drag, n) {
+function sectionEl(lane, label, lanes, s, drag, n, sortItems = null) {
   const closed = shut.has(lane.title);
   const sec = el('div', 'gsec' + (closed ? ' shut' : ''));
   const fold = iconBtn('chevron', closed ? 'Expand' : 'Collapse', 'fold');
@@ -709,8 +724,8 @@ function sectionEl(lane, label, lanes, s, drag, n) {
   const li = lanes.indexOf(lane);
   // The same list menu as a box (rename, add, move, archive, delete): dots button or right-click.
   const more = iconBtn('dots', 'List menu', 'more');
-  more.onclick = e => { e.stopPropagation(); laneMenu(e, lane, li); };
-  sec.oncontextmenu = e => { e.preventDefault(); laneMenu(e, lane, li); };
+  more.onclick = e => { e.stopPropagation(); laneMenu(e, lane, li, [], sortItems); };
+  sec.oncontextmenu = e => { e.preventDefault(); laneMenu(e, lane, li, [], sortItems); };
   sec.append(more);
   sec.draggable = true;
   sec.ondragstart = e => { e.stopPropagation(); drag.v = { lane, li }; e.dataTransfer.effectAllowed = 'move'; sec.classList.add('dragging'); };

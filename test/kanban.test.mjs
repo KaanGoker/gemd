@@ -143,6 +143,16 @@ test('settings rewrite keeps the rest, prepend and sort', () => {
   assert.deepEqual(parse(apply(bare, sortLane(bare, parse(bare)[0], 'text')))[0].cards.map(c => c.text[0]), ['a', 'b', 'c']);
 });
 
+test('sortLane direction: newest first keeps undated cards last, Z to A reverses text', () => {
+  const t = '---\nkanban-plugin: board\n---\n\n## A\n\n- [ ] b @{2026-10-30}\n- [ ] a\n- [ ] c @{2026-10-01}\n- [ ] d\n';
+  const order = (by, dir) => parse(apply(t, sortLane(t, parse(t)[0], by, dir)))[0].cards.map(c => c.text[0]).join('');
+  assert.equal(order('date', 'asc'), 'cbad');
+  assert.equal(order('date', 'desc'), 'bcad');
+  assert.equal(order('text', 'asc'), 'abcd');
+  assert.equal(order('text', 'desc'), 'dcba');
+  assert.equal(order('date'), 'cbad');
+});
+
 test('real board: archive lane is separate, every lane moved to the end and back is lossless', { skip: skipReal }, () => {
   const real = readFileSync(REAL, 'utf8');
   const board = parse(real).filter(l => !l.archive);

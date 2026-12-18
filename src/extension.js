@@ -5,6 +5,7 @@ const { withGemd, shouldAsk } = require('./onboard.mjs');
 const hidden = require('./hiddenHost.js');
 const { mcpSetup, setupDoc } = require('./mcp-setup.mjs');
 const V = require('./vault.mjs');
+const demo = require('./demo.js');
 
 const VIEW = 'gemd.markdown';
 const EXCLUDE = '**/node_modules/**';
@@ -336,8 +337,8 @@ function provider(ctx) {
         } else if (m.type === 'tasksState') {
           // Lists hidden or folded in the tasks view, per note, outside the file.
           const all = { ...ctx.workspaceState.get('gemd.tasks', {}) }, key = doc.uri.toString();
-          const st = { hidden: (m.state?.hidden || []).map(String), folded: (m.state?.folded || []).map(String), shut: (m.state?.shut || []).map(String), side: m.state?.side !== false, groups: (m.state?.groups || []).map(String), gshut: (m.state?.gshut || []).map(String) };
-          if (st.hidden.length || st.folded.length || st.shut.length || !st.side || st.groups.length || st.gshut.length) all[key] = st; else delete all[key];
+          const st = { hidden: (m.state?.hidden || []).map(String), folded: (m.state?.folded || []).map(String), shut: (m.state?.shut || []).map(String), side: m.state?.side !== false, groups: (m.state?.groups || []).map(String), gshut: (m.state?.gshut || []).map(String), sort: Object.fromEntries(Object.entries(m.state?.sort || {}).filter(([, v]) => ['soon', 'late', 'title'].includes(v))) };
+          if (st.hidden.length || st.folded.length || st.shut.length || !st.side || st.groups.length || st.gshut.length || Object.keys(st.sort).length) all[key] = st; else delete all[key];
           ctx.workspaceState.update('gemd.tasks', all);
         } else if (m.type === 'outline') ctx.globalState.update('gemd.outline', !!m.open);
         else if (m.type === 'open') openLink(m.target, doc.uri);
@@ -506,6 +507,7 @@ async function activate(ctx) {
   const root = vscode.workspace.workspaceFolders?.[0]?.uri;
   try { if (root) { await vscode.workspace.fs.stat(vscode.Uri.joinPath(root, '.obsidian')); isVault = true; } } catch { /* not a vault */ }
   hidden.register(ctx);
+  demo.register(ctx).catch(err => console.error('Gemd: what\'s new', err));
   vscode.commands.executeCommand('setContext', 'gemd.isVault', isVault);
   if (isVault && tabCount() === 0) showHome(ctx);
   askOnce(ctx).catch(err => vscode.window.showWarningMessage(`Gemd: ${err.message}`));
