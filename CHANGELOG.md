@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.1.0
+
+- Hidden text warning: zero width characters, bidi controls, soft hyphens, tag characters and runs of variation selectors show as red marks in notes, reading view, tables and board cards. Hover a mark to see what it is. The file is not changed.
+- Hidden tag text (ASCII hidden in Unicode tag characters) is decoded and shown, so a note cannot carry an instruction for an AI agent that you cannot read.
+- Hidden characters in open notes are listed in the Problems panel. New command Gemd: Scan Vault for Hidden Text checks every note. New setting `gemd.hiddenText.warn` (default on) turns the marks and the Problems entries off.
+- Lines changed on disk by an agent, git or another editor while a note is open are marked: added lines green, changed lines amber, removed lines a thin red line. Board cards added, changed or moved from outside get an amber ring.
+- A "N changes" badge in the toolbar lists each outside change with the old and new text, a Revert button (undo with Ctrl+Z) and Mark as seen. Your own edits in Gemd, and their undo and redo, are never marked.
+- MCP server for AI agents: Claude Code, Cursor, VS Code agent mode and Codex can search the vault, read a note or one section, list backlinks and read Kanban boards.
+- Agents add, move and tick Kanban cards through the same tested edits as the board, so only the card lines change and the `%% kanban:settings` block is never rewritten. CRLF files and a BOM are kept. Paths outside the vault are refused, also through symlinks.
+- VS Code finds the MCP server on its own (MCP: List Servers shows "Gemd vault"). New command Gemd: Copy MCP Setup for Claude Code and Cursor copies the `claude mcp add` line and opens the Cursor `mcp.json` snippet.
+- Links resolve like Obsidian: names in any case, `.md` optional, relative `./` and `../` paths, full vault paths, links to images and PDFs. When several files share a name, Gemd picks the one Obsidian picks.
+- One index of the vault's files, kept current by the file watcher, serves links, embeds and backlinks, so big vaults stay fast. Backlinks count a link only when it really points to the open note.
+- Links Gemd writes (link completion, pasted images, link updates after a rename) follow `newLinkFormat` and `useMarkdownLinks` in `.obsidian/app.json`.
+- Renaming or moving a file or folder rewrites only the link paths that no longer find it, each link in its own style; relative links inside a moved note are fixed too.
+- New notes (Ctrl+N and clicks on links to missing notes) go where `newFileLocation` and `newFileFolderPath` say.
+- New command Gemd: Open Today's Daily Note opens or creates today's note from `.obsidian/daily-notes.json` (folder, format, template).
+- New command Gemd: Insert Template inserts a note from the template folder of `.obsidian/templates.json` at the cursor, with `{{title}}`, `{{date}}` and `{{time}}` filled in.
+- Paths from links and `.obsidian` settings that would leave the vault are refused.
+- Tasks view: new "Group by date" switch in a box's menu shows its open tasks under Today (overdue included), Tomorrow and After. Tasks without a date stay at the top, and empty groups are hidden.
+- Each date heading folds with an arrow. The switch and the folds are saved per note in the workspace, never in the file.
+- Drop a task on Today or Tomorrow to give it that date; a task in a week box moves to that day's list. Named sections group their own tasks under their own headings.
+- Byte-safety corpus: 18 tricky Markdown files run through every pure edit; each edit must touch only its own bytes and its inverse must bring the file back.
+- Property tests with fast-check: random boards and random card and lane moves never lose, double or change a card, and never touch the front matter or the settings block.
+- CI on every push and pull request: tests and the vsix build on Linux, Windows and macOS.
+- Fixed: a YAML comment or list in a board's front matter showed up as a lane with cards, and moving such a card took lines out of the front matter.
+- Fixed: on a board whose file has no final line break, a card added, moved, duplicated or archived to the end of the file, or a list moved there, was glued onto the last line.
+- Fixed: renaming a note no longer rewrites links inside fenced code blocks.
+- Fixed: links to a heading now skip headings inside nested fences and find headings indented by up to three spaces.
+
 ## 1.0.8
 
 - Typing `- ` turns the dash into a bullet right away, also on the line being edited.

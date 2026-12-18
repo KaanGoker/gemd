@@ -44,11 +44,14 @@ export function parse(text) {
   let lane = null, card = null, pos = 0, archive = false, stack = [];
   const lines = text.split('\n');
   const stop = settingsAt(text);
+  // Front matter is YAML: a `# comment` there is no lane and a `- item` no card.
+  const body = (/^---\n[\s\S]*?\n---(?:\n|$)/.exec(text) || [''])[0].length;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const start = pos;
     pos += line.length + (i < lines.length - 1 ? 1 : 0);
     if (start >= stop) break;
+    if (start < body) continue;
     if (line === '***') {
       if (lane) lane.end = start;
       lane = card = null;
@@ -122,6 +125,9 @@ export function setSetting(text, key, value) {
   return [{ from: text.length, to: text.length, insert: `${pre}%% kanban:settings\n\`\`\`\n${json}\n\`\`\`\n%%` }];
 }
 
+// An insert at the end of a file without a final line break starts on a new line.
+const nl = (text, at) => at > 0 && text[at - 1] !== '\n' ? '\n' : '';
+
 function block(text, card) {
   const b = text.slice(card.start, card.end);
   return b.endsWith('\n') ? b : b + '\n';
@@ -135,7 +141,7 @@ export function moveCard(text, card, lane, beforeCard, complete = false) {
   let b = block(text, card);
   if (complete) b = b.replace(/^- \[ \]/, '- [x]');
   const del = { from: card.start, to: card.end, insert: '' };
-  const ins = { from: at, to: at, insert: b };
+  const ins = { from: at, to: at, insert: nl(text, at) + b };
   return at < card.start ? [ins, del] : [del, ins];
 }
 
@@ -153,7 +159,8 @@ export function addSub(text, card, title) {
 
 // `top`: the board's `new-card-insertion-method` is prepend.
 export function addCard(text, lane, title, top = false) {
-  return insertCard(top && lane.cards.length ? lane.cards[0].start : lane.insertAt, title);
+  const at = top && lane.cards.length ? lane.cards[0].start : lane.insertAt, [c] = insertCard(at, title);
+  return [{ ...c, insert: nl(text, at) + c.insert }];
 }
 
 export function toggle(text, marker) {
@@ -173,7 +180,7 @@ export function editCard(text, card, source) {
 
 export function deleteCard(text, card) { return [{ from: card.start, to: card.end, insert: '' }]; }
 
-export function duplicateCard(text, card) { return [{ from: card.end, to: card.end, insert: block(text, card) }]; }
+export function duplicateCard(text, card) { return [{ from: card.end, to: card.end, insert: nl(text, card.end) + block(text, card) }]; }
 
 // Set the card's `@{date}`, or add one at the end of its first line.
 export function setDate(text, card, date) {
@@ -210,7 +217,7 @@ export function archiveCards(text, cards) {
   const body = cards.map(c => block(text, c)).join('');
   const dels = cards.map(c => ({ from: c.start, to: c.end, insert: '' }));
   const at = arch ? arch.insertAt : lanesEnd(text);
-  return [...dels, { from: at, to: at, insert: arch ? body : archiveSection(body) }];
+  return [...dels, { from: at, to: at, insert: arch ? nl(text, at) + body : archiveSection(body) }];
 }
 
 // Archive a whole lane with its sublanes: their cards go to the archive, the lanes go away.
@@ -218,7 +225,7 @@ export function archiveLane(text, lane) {
   const lanes = parse(text), arch = lanes.find(l => l.archive);
   const body = lanes.filter(l => !l.archive && l.start >= lane.start && l.start < lane.treeEnd).flatMap(l => l.cards).map(c => block(text, c)).join('');
   const del = { from: lane.start, to: lane.treeEnd, insert: '' };
-  if (arch) return body ? [del, { from: arch.insertAt, to: arch.insertAt, insert: body }] : [del];
+  if (arch) return body ? [del, { from: arch.insertAt, to: arch.insertAt, insert: nl(text, arch.insertAt) + body }] : [del];
   const at = lanesEnd(text);
   // The last lane: replace it with the new archive section in one edit.
   return at === lane.treeEnd ? [{ from: lane.start, to: lane.treeEnd, insert: archiveSection(body).slice(1) }] : [del, { from: at, to: at, insert: archiveSection(body) }];
@@ -252,7 +259,7 @@ export function moveLane(text, lane, before, level = lane.level) {
   if (at > lane.start && at < lane.treeEnd) return [];
   if (!b.endsWith('\n')) b += '\n';
   const del = { from: lane.start, to: lane.treeEnd, insert: '' };
-  const ins = { from: at, to: at, insert: b };
+  const ins = { from: at, to: at, insert: nl(text, at) + b };
   return at < lane.start ? [ins, del] : [del, ins];
 }
 

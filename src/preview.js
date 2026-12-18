@@ -12,10 +12,13 @@ import { wrap, link } from './format.mjs';
 import { vscode, root, text, setText, follow, inline, esc } from './shared.js';
 import { findAnchor } from './links.mjs';
 import { outlineChanged } from './outline.js';
+import { hiddenMarks } from './hiddenView.js';
+import { hasHidden } from './hidden.mjs';
+import { reviewExtension, Outside } from './review.js';
 
 const Remote = Annotation.define();
 const images = new Map(), requested = new Set(), embeds = new Map();
-let names = [];
+let names = [], mdLinks = false;
 
 // Reading view (Ctrl+E, like Obsidian): read-only, and every line renders, the cursor's too.
 const readingMode = new Compartment();
@@ -95,7 +98,8 @@ function build(v) {
   if (!reading(state)) for (const r of state.selection.ranges) for (let n = doc.lineAt(r.from).number; n <= doc.lineAt(r.to).number; n++) active.add(n);
   const isActive = (from, to) => { for (let n = doc.lineAt(from).number; n <= doc.lineAt(to).number; n++) if (active.has(n)) return true; return false; };
   const out = [];
-  const add = (from, to, deco) => out.push(deco.range(from, to));
+  // Markup that holds a hidden character stays visible, so its red mark shows (a mark inside a hidden range would be covered).
+  const add = (from, to, deco) => { if (!(deco.point && to > from && hasHidden(doc.sliceString(from, to)))) out.push(deco.range(from, to)); };
   const line = (pos, cls) => add(doc.lineAt(pos).from, doc.lineAt(pos).from, Decoration.line({ class: cls }));
   const codeLines = new Set();
   const fm = frontMatterEnd(doc);
@@ -470,8 +474,8 @@ const clicks = EditorView.domEventHandlers({
   },
 });
 
-export function pasted(view, name) {
-  if (view) view.dispatch(view.state.replaceSelection(`![[${name}]]`));
+export function pasted(view, name, link) {
+  if (view) view.dispatch(view.state.replaceSelection(link || `![[${name}]]`));
 }
 
 // Scroll to `#Heading` or `#^block` from a link.
@@ -497,6 +501,11 @@ function wikiComplete(ctx) {
   const m = ctx.matchBefore(/\[\[[^\]|#\n]*/);
   if (!m || !names.length) return null;
   const apply = (v, c, from, to) => {
+    if (mdLinks) { // app.json `useMarkdownLinks`: the `[[` becomes `[Name](path.md)`, like Obsidian
+      const end = v.state.sliceDoc(to, to + 2) === ']]' ? to + 2 : to;
+      const insert = `[${c.label.split('/').pop()}](${c.label.replace(/[\\ ]/g, encodeURIComponent)}.md)`;
+      return v.dispatch({ changes: { from: from - 2, to: end, insert }, selection: { anchor: from - 2 + insert.length } });
+    }
     const insert = v.state.sliceDoc(to, to + 2) === ']]' ? c.label : c.label + ']]';
     v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
   };
@@ -550,6 +559,8 @@ export function showEditor(folds = []) {
         clicks,
         toHost,
         foldsToHost,
+        hiddenMarks(),
+        reviewExtension,
       ],
     }),
   });
@@ -568,13 +579,14 @@ export function showEditor(folds = []) {
 }
 
 // A change from outside: replace only the differing middle so the cursor stays where it was.
-export function updateEditor(view, next) {
+// `own`: VS Code's undo or redo of an edit made here, which does not count as a change from outside.
+export function updateEditor(view, next, own = false) {
   const change = diffRange(view.state.doc.toString(), next);
   setText(next);
-  view.dispatch({ changes: change, annotations: Remote.of(true) });
+  view.dispatch({ changes: change, annotations: [Remote.of(true), Outside.of(!own)] });
 }
 
-export const setNames = n => { names = n; };
+export const setNames = (n, md) => { names = n; mdLinks = !!md; };
 
 export function imageResolved(name, src) {
   images.set(name, src);

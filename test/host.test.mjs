@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import Module, { createRequire } from 'node:module';
 import { posix } from 'node:path';
 
-const listeners = [], posted = [], opened = [], external = [], written = [];
+const listeners = [], posted = [], opened = [], external = [], written = [], created = [], deleted = [], renamed = [];
+const texts = {}, dirs = new Set();
 let doc, files = [], answer;
 
 const uri = p => ({ path: p, toString: () => 'file://' + p });
@@ -25,8 +26,10 @@ const vscode = {
     onDidChangeTextDocument: f => { listeners.push(f); return { dispose() {} }; },
     findFiles: async () => files,
     fs: {
-      stat: async u => { if (!files.some(f => f.path === u.path)) throw new Error('ENOENT'); return {}; },
-      writeFile: async u => { written.push(u.path); },
+      stat: async u => { if (dirs.has(u.path)) return { type: 2 }; if (!files.some(f => f.path === u.path)) throw new Error('ENOENT'); return { type: 1 }; },
+      writeFile: async (u, data) => { written.push(u.path); texts[u.path] = Buffer.from(data || []).toString('utf8'); },
+      readFile: async u => { if (!(u.path in texts)) throw new Error('ENOENT'); return Buffer.from(texts[u.path]); },
+      createDirectory: async () => {},
     },
     // Like VS Code: all ranges refer to the text before the edit, inserted \n become the document EOL.
     applyEdit: async edit => {
@@ -50,13 +53,23 @@ let provider;
 vscode.window.registerCustomEditorProvider = (_id, p) => { provider = p; return {}; };
 vscode.window.registerTreeDataProvider = () => ({});
 vscode.window.tabGroups.onDidChangeTabs = () => ({});
-vscode.workspace.createFileSystemWatcher = () => ({ onDidChange: () => ({}), onDidCreate: () => ({}), onDidDelete: () => ({}) });
+vscode.workspace.createFileSystemWatcher = () => ({ onDidChange: () => ({}), onDidCreate: f => { created.push(f); return {}; }, onDidDelete: f => { deleted.push(f); return {}; } });
+vscode.FileType = { File: 1, Directory: 2 };
 const cmds = {};
 vscode.commands.registerCommand = (id, f) => { cmds[id] = f; return {}; };
 vscode.workspace.onDidChangeConfiguration = () => ({ dispose() {} });
-vscode.workspace.onDidRenameFiles = () => ({});
+vscode.workspace.onDidRenameFiles = f => { renamed.push(f); return {}; };
 vscode.workspace.getConfiguration = () => ({ get: (_k, d) => d });
 vscode.window.tabGroups.all = [];
+// Hidden text: a diagnostics collection and the document events the hidden-text glue listens to.
+const diags = new Map(), docEvents = {};
+vscode.languages = { createDiagnosticCollection: () => ({ set: (u, d) => diags.set(u.path, d), delete: u => diags.delete(u.path), clear: () => diags.clear() }) };
+vscode.Diagnostic = class { constructor(range, message, severity) { Object.assign(this, { range, message, severity }); } };
+vscode.DiagnosticSeverity = { Warning: 1 };
+vscode.ProgressLocation = { Window: 10 };
+vscode.window.withProgress = (_o, f) => f();
+vscode.workspace.textDocuments = [];
+for (const k of ['onDidOpenTextDocument', 'onDidSaveTextDocument', 'onDidDeleteFiles']) vscode.workspace[k] = f => { docEvents[k] = f; return {}; };
 const memento = () => { const m = new Map(); return { get: (k, d) => m.has(k) ? m.get(k) : d, update: async (k, v) => { m.set(k, v); } }; };
 ext.activate({ subscriptions: { push: (...a) => subs.push(...a) }, extensionUri: 'ext', workspaceState: memento(), globalState: memento() });
 
@@ -109,7 +122,11 @@ test('outside changes (undo, Syncthing) are sent to the webview', () => {
   open('a\n', '\n');
   doc.text = 'b\n';
   listeners.forEach(f => f({ document: doc, contentChanges: [1] }));
-  assert.deepEqual(posted.at(-1), { type: 'update', text: 'b\n' });
+  assert.deepEqual(posted.at(-1), { type: 'update', text: 'b\n', own: false });
+  // An undo or redo in VS Code (reason set) is the user's own edit, not a change from outside.
+  doc.text = 'a\n';
+  listeners.forEach(f => f({ document: doc, contentChanges: [1], reason: 1 }));
+  assert.deepEqual(posted.at(-1), { type: 'update', text: 'a\n', own: true });
 });
 
 test('links resolve to the exact name, shortest path first', async () => {
@@ -201,4 +218,140 @@ test('vault prompt: Yes writes *.md into workspace settings only, asks once, Nev
   await run({ ...other, workspaceState: memento() });
   assert.equal(shown.length, 2); // Never holds in every workspace
   assert.equal(writes.length, 1);
+});
+
+test('hidden text: an opened note lists its hidden characters as warnings, the vault scan reports a count', async () => {
+  const zw = String.fromCharCode(0x200B);
+  docEvents.onDidOpenTextDocument({ uri: uri('/v/h.md'), getText: () => 'a' + zw + 'b' });
+  assert.deepEqual(diags.get('/v/h.md').map(d => [d.message, d.severity, d.range.b, d.range.d]), [['Hidden character U+200B (zero width space)', 1, 1, 2]]);
+  docEvents.onDidOpenTextDocument({ uri: uri('/v/plain.txt'), getText: () => zw });
+  assert.equal(diags.has('/v/plain.txt'), false);
+  const keep = [files, vscode.workspace.fs.readFile, vscode.window.showWarningMessage, vscode.window.showInformationMessage];
+  files = [uri('/v/h.md'), uri('/v/clean.md')];
+  vscode.workspace.fs.readFile = async u => new TextEncoder().encode(u.path === '/v/h.md' ? zw + zw : 'clean');
+  const said = [];
+  vscode.window.showWarningMessage = async m => { said.push(m); };
+  vscode.window.showInformationMessage = async m => { said.push(m); };
+  await cmds['gemd.scanHidden']();
+  assert.deepEqual(said, ['Gemd: hidden text in 1 of 2 notes (1 place).']);
+  assert.equal(diags.get('/v/clean.md').length, 0);
+  [files, vscode.workspace.fs.readFile, vscode.window.showWarningMessage, vscode.window.showInformationMessage] = keep;
+});
+
+// The vault index: built once, then kept current by the watcher like VS Code would fire it.
+const setFiles = async list => {
+  const old = files;
+  files = list.map(p => uri('/v/' + p));
+  for (const u of old) if (!files.some(f => f.path === u.path)) deleted.forEach(f => f(u));
+  for (const u of files) if (!old.some(f => f.path === u.path)) created.forEach(f => f(u));
+  await settle();
+};
+
+test('links resolve like Obsidian: any case, the vault index follows new and deleted files', async () => {
+  vscode.workspace.workspaceFolders = [{ uri: uri('/v') }];
+  await setFiles(['Weather App.md', 'Projects/Idea.md', 'Notes/Idea.md', 'a.md']);
+  open('', '\n');
+  doc.uri = uri('/v/Projects/x.md');
+  receive({ type: 'open', target: 'weather app' });
+  await settle();
+  assert.equal(opened.at(-1)[1].path, '/v/Weather App.md');
+  receive({ type: 'open', target: 'Idea#Plan' });
+  await settle();
+  assert.equal(opened.at(-1)[1].path, '/v/Projects/Idea.md');
+  await setFiles(['Weather App.md', 'Notes/Idea.md', 'Later.md']);
+  receive({ type: 'open', target: 'idea' });
+  receive({ type: 'open', target: 'LATER' });
+  await settle();
+  assert.deepEqual(opened.slice(-2).map(o => o[1].path), ['/v/Notes/Idea.md', '/v/Later.md']);
+});
+
+test('a new note from a link goes to the folder app.json names', async () => {
+  texts['/v/.obsidian/app.json'] = '{"newFileLocation":"folder","newFileFolderPath":"Inbox"}';
+  dirs.add('/v/Inbox');
+  written.length = 0;
+  open('', '\n');
+  doc.uri = uri('/v/Projects/x.md');
+  receive({ type: 'open', target: 'Fresh Idea' });
+  await settle();
+  assert.deepEqual(written, ['/v/Inbox/Fresh Idea.md']);
+  delete texts['/v/.obsidian/app.json'];
+});
+
+test('link completion and pasted images write links the way app.json asks', async () => {
+  texts['/v/.obsidian/app.json'] = '{"useMarkdownLinks":true,"newLinkFormat":"absolute","attachmentFolderPath":"assets"}';
+  vscode.workspace.getWorkspaceFolder = () => ({ uri: uri('/v') });
+  open('', '\n');
+  doc.uri = uri('/v/Projects/x.md');
+  receive({ type: 'ready' });
+  receive({ type: 'paste', ext: 'png', data: 'AA==' });
+  await settle();
+  const names = posted.find(m => m.type === 'names');
+  assert.deepEqual([names.markdown, names.names], [true, ['Inbox/Fresh Idea', 'Later', 'Notes/Idea', 'Weather App']]);
+  const p = posted.find(m => m.type === 'pasted');
+  assert.match(p.link, /^!\[\]\(assets\/Pasted%20image%20\d{14}\.png\)$/);
+  texts['/v/.obsidian/app.json'] = '{"attachmentFolderPath":"../../tmp"}';
+  written.length = 0;
+  receive({ type: 'paste', ext: 'png', data: 'AA==' });
+  await settle();
+  assert.match(written[0], /^\/v\/Projects\/Pasted image \d{14}\.png$/); // a folder outside the vault is ignored
+  delete texts['/v/.obsidian/app.json'];
+});
+
+test("Open Today's Daily Note makes the note from daily-notes.json with its template, then opens it", async () => {
+  texts['/v/.obsidian/daily-notes.json'] = '{"folder":"Daily","format":"YYYY-MM-DD dddd","template":"Templates/Day"}';
+  texts['/v/Templates/Day.md'] = '# {{title}}\n\n{{date:YYYY}}\n';
+  dirs.add('/v/Daily');
+  await setFiles(['Weather App.md', 'Templates/Day.md']);
+  written.length = 0;
+  await cmds['gemd.openToday']();
+  const d = new Date(), name = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${d.toLocaleDateString('en-US', { weekday: 'long' })}`;
+  assert.deepEqual(written, [`/v/Daily/${name}.md`]);
+  assert.equal(texts[`/v/Daily/${name}.md`], `# ${name}\n\n${d.getFullYear()}\n`);
+  assert.deepEqual(opened.at(-1).map(x => x.path || x), ['vscode.openWith', `/v/Daily/${name}.md`, 'gemd.markdown']);
+  await setFiles(['Weather App.md', 'Templates/Day.md', `Daily/${name}.md`]);
+  await cmds['gemd.openToday']();
+  assert.equal(written.length, 1); // there already: just opens
+  const warned = [];
+  vscode.window.showWarningMessage = async m => { warned.push(m); };
+  texts['/v/.obsidian/daily-notes.json'] = '{"folder":"Nope"}';
+  await cmds['gemd.openToday']();
+  texts['/v/.obsidian/daily-notes.json'] = '{"folder":"../outside"}';
+  await cmds['gemd.openToday']();
+  texts['/v/.obsidian/daily-notes.json'] = '{"format":"[../../]YYYY"}';
+  await cmds['gemd.openToday']();
+  assert.equal(written.length, 1); // a missing daily folder is an error, like Obsidian; a path out of the vault too
+  assert.equal(warned.length, 3);
+});
+
+test('Insert Template fills title, date and time and inserts at the cursor of the open note', async () => {
+  texts['/v/.obsidian/templates.json'] = '{"folder":"Templates","dateFormat":"DD/MM"}';
+  texts['/v/Templates/Day.md'] = '## {{title}} {{date}}';
+  open('', '\n');
+  vscode.window.tabGroups.activeTabGroup = { activeTab: { input: { uri: doc.uri } } };
+  receive({ type: 'ready' });
+  let offered;
+  vscode.window.showQuickPick = async items => { offered = items.map(i => i.label); return items[0]; };
+  await cmds['gemd.insertTemplate']();
+  const d = new Date();
+  assert.deepEqual(offered, ['Day']);
+  assert.deepEqual(posted.find(m => m.type === 'insert'), { type: 'insert', text: `## a ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` });
+});
+
+test('a rename rewrites only the link paths that pointed to the file', async () => {
+  await setFiles(['Old Note.md', 'Notes/x.md', 'Other.md']);
+  texts['/v/Notes/x.md'] = 'see [[old note#H|alias]] and [y](../Old%20Note.md)\n';
+  texts['/v/Other.md'] = 'nothing here\n';
+  texts['/v/New One.md'] = '# New\n';
+  await setFiles(['New One.md', 'Notes/x.md', 'Other.md']);
+  const applied = [];
+  vscode.workspace.openTextDocument = async u => ({ getText: () => texts[u.path], positionAt: off => off, save: async () => true });
+  const applyEdit = vscode.workspace.applyEdit;
+  vscode.workspace.applyEdit = async e => { applied.push(...e.edits.map(([r, t]) => [r.a, r.b, t])); return true; };
+  vscode.window.setStatusBarMessage = () => {};
+  // The listeners of the latest activation: link updates and hidden text.
+  renamed.slice(-2).forEach(f => f({ files: [{ oldUri: uri('/v/Old Note.md'), newUri: uri('/v/New One.md') }] }));
+  await settle();
+  vscode.workspace.applyEdit = applyEdit;
+  const t = texts['/v/Notes/x.md'];
+  assert.deepEqual(applied.map(([a, b, ins]) => [t.slice(a, b), ins]), [['old note', 'New One'], ['../Old%20Note.md', 'New%20One.md']]);
 });

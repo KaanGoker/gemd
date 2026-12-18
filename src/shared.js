@@ -1,5 +1,6 @@
 // What the preview and the board share: the host connection, the note text, inline Markdown, links.
 import { TAG } from './kanban.mjs';
+import { markHidden } from './hiddenView.js';
 
 export const vscode = acquireVsCodeApi();
 export const root = document.getElementById('root');
@@ -17,7 +18,7 @@ export const follow = a => a.dataset.target ? open(a.dataset.target) : vscode.po
 export const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 export function inline(s) {
-  return esc(s)
+  return markHidden(esc(s)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
@@ -27,5 +28,5 @@ export function inline(s) {
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a data-href="$2">$1</a>')
     .replace(/@@\{(\d{1,2}:\d{2})\}/g, '<span class="time">$1</span>')
     .replace(/@\{(\d{4}-\d{2}-\d{2})\}/g, (_, d) => `<span class="date ${d < today() ? 'past' : d === today() ? 'now' : ''}">${d}</span>`)
-    .replace(TAG, '$1<span class="tag">$2</span>');
+    .replace(TAG, '$1<span class="tag">$2</span>'));
 }

@@ -2,7 +2,7 @@
   "name": "gemd-notes",
   "displayName": "Gemd: Obsidian Notes and Kanban for VS Code and Cursor",
   "description": "Edit your Obsidian vault in VS Code and Cursor: live preview, wikilinks, backlinks, callouts, math and Kanban boards.",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "publisher": "kaangoker",
   "author": {
     "name": "Kaan Goker"
@@ -111,6 +111,28 @@
       {
         "command": "gemd.useHere",
         "title": "Gemd: Open Notes in This Folder with Gemd"
+      },
+      {
+        "command": "gemd.scanHidden",
+        "title": "Gemd: Scan Vault for Hidden Text"
+      },
+      {
+        "command": "gemd.copyMcpConfig",
+        "title": "Gemd: Copy MCP Setup for Claude Code and Cursor"
+      },
+      {
+        "command": "gemd.openToday",
+        "title": "Gemd: Open Today's Daily Note"
+      },
+      {
+        "command": "gemd.insertTemplate",
+        "title": "Gemd: Insert Template"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "gemd.vault",
+        "label": "Gemd vault"
       }
     ],
     "menus": {
@@ -187,6 +209,11 @@
           "minimum": 10,
           "maximum": 28,
           "description": "Text size in px for notes; boards and the toolbar scale with it."
+        },
+        "gemd.hiddenText.warn": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show invisible characters (zero width, bidi controls, tag characters) as red marks in notes and list them in the Problems panel. An AI agent reading a note sees them; you would not."
         }
       }
     },
@@ -234,7 +261,7 @@
     ]
   },
   "scripts": {
-    "build": "mkdir -p media/katex/fonts && cp node_modules/katex/dist/katex.min.css media/katex/ && cp node_modules/katex/dist/fonts/*.woff2 media/katex/fonts/ && esbuild src/extension.js --bundle --platform=node --external:vscode --outfile=dist/extension.js && esbuild src/webview.js --bundle --format=iife --minify --outfile=dist/webview.js",
+    "build": "mkdir -p media/katex/fonts && cp node_modules/katex/dist/katex.min.css media/katex/ && cp node_modules/katex/dist/fonts/*.woff2 media/katex/fonts/ && esbuild src/extension.js --bundle --platform=node --external:vscode --outfile=dist/extension.js && esbuild src/webview.js --bundle --format=iife --minify --outfile=dist/webview.js && esbuild src/mcp-cli.mjs --bundle --platform=node --define:GEMD_VERSION=\\\"$npm_package_version\\\" --outfile=dist/mcp.js",
     "test": "node --test test/*.test.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
@@ -248,6 +275,7 @@
     "@codemirror/view": "^6.36.0",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.25.0",
+    "fast-check": "^5.0.1",
     "katex": "^0.16.11"
   },
   "activationEvents": [

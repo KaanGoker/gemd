@@ -9,18 +9,27 @@ export function splitLink(link) {
 }
 
 const plain = s => s.replace(/[*_`=~[\]]/g, '').trim().toLowerCase();
-const fence = l => /^\s*(```|~~~)/.test(l);
+const HEAD = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+
+// Which lines are fenced code, fence lines included: a fence closes only with its own character, at least as long.
+export function codeLines(lines) {
+  let open = null;
+  return lines.map(l => {
+    const f = /^\s*(`{3,}|~{3,})(.*)$/.exec(l);
+    if (open) { if (f && f[1][0] === open[0] && f[1].length >= open.length && !f[2].trim()) open = null; return true; }
+    if (f) open = f[1];
+    return !!f;
+  });
+}
 
 // 0-based line of `Heading` (the last part of `A#B` nests) or `^block` in a note, or -1.
 export function findAnchor(text, sub) {
-  const lines = text.split('\n');
-  let code = false;
+  const lines = text.split('\n'), code = codeLines(lines);
   const want = sub.startsWith('^') ? sub : plain(sub.split('#').filter(Boolean).at(-1) || '');
-  return lines.findIndex(l => {
-    if (fence(l)) { code = !code; return false; }
-    if (code) return false;
+  return lines.findIndex((l, i) => {
+    if (code[i]) return false;
     if (sub.startsWith('^')) return l.trimEnd().endsWith(' ' + want) || l.trim() === want;
-    const m = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l);
+    const m = HEAD.exec(l);
     return !!m && plain(m[2]) === want;
   });
 }
@@ -36,11 +45,10 @@ export function section(text, sub) {
   const at = findAnchor(lines.join('\n'), sub);
   if (at < 0) return null;
   if (sub.startsWith('^')) return lines[at].replace(/\s*\^[\w-]+\s*$/, '');
-  const level = /^#+/.exec(lines[at])[0].length;
-  let end = at + 1, code = false;
+  const level = HEAD.exec(lines[at])[1].length, code = codeLines(lines);
+  let end = at + 1;
   for (; end < lines.length; end++) {
-    if (fence(lines[end])) code = !code;
-    const h = !code && /^(#{1,6})\s/.exec(lines[end]);
+    const h = !code[end] && HEAD.exec(lines[end]);
     if (h && h[1].length <= level) break;
   }
   return lines.slice(at, end).join('\n').trim();
@@ -52,13 +60,21 @@ export function section(text, sub) {
 export function renameLinks(text, oldName, newName, note = true) {
   let n = 0;
   const wiki = new RegExp(`(!?\\[\\[)((?:[^\\]|#^\\n]*/)?)${reEsc(oldName)}(\\.md)?(?=[\\]|#^])`, 'gi');
-  let out = text.replace(wiki, (_, open, dir, ext) => { n++; return open + dir + newName + (ext || ''); });
   const ext = note ? '.md' : '';
   const pairs = [[oldName, newName]];
   if (encodeURI(oldName) !== oldName) pairs.push([encodeURI(oldName), encodeURI(newName)]);
-  for (const [o, nw] of pairs) {
-    const md = new RegExp(`(\\]\\((?:[^)\\s]*/)?)${reEsc(o + ext)}(?=[)#])`, 'gi');
-    out = out.replace(md, (_, head) => { n++; return head + nw + ext; });
+  const mds = pairs.map(([o, nw]) => [new RegExp(`(\\]\\((?:[^)\\s]*/)?)${reEsc(o + ext)}(?=[)#])`, 'gi'), nw]);
+  const rename = s => {
+    let out = s.replace(wiki, (_, open, dir, ext) => { n++; return open + dir + newName + (ext || ''); });
+    for (const [md, nw] of mds) out = out.replace(md, (_, head) => { n++; return head + nw + ext; });
+    return out;
+  };
+  // Fenced code holds no links: runs of lines outside it are rewritten, code lines stay as they are.
+  const lines = text.split('\n'), code = codeLines(lines), out = [];
+  for (let i = 0, j; i < lines.length; i = j) {
+    for (j = i; j < lines.length && code[j] === code[i]; j++);
+    const part = lines.slice(i, j).join('\n');
+    out.push(code[i] ? part : rename(part));
   }
-  return [out, n];
+  return [out.join('\n'), n];
 }
