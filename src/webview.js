@@ -2,9 +2,10 @@
 import { isKanban } from './kanban.mjs';
 import { vscode, text, setText, note } from './shared.js';
 import { showEditor, updateEditor, setNames, imageResolved, embedded, pasted, revealAnchor, toggleReading } from './preview.js';
-import { showBoard, updateBoard, toolbar, setTasksState, editText } from './board.js';
+import { showBoard, updateBoard, toolbar, setTasksState, setSwim, editText } from './board.js';
 import { startReview, setReviewView, reviewHooks, ownText } from './review.js';
 import { outlinePanel, setOutlineView } from './outline.js';
+import { revealLine } from './reveal.js';
 import { setHiddenMarks } from './hiddenView.js';
 
 let view = null, mode = null, kanban = false, folds = [];
@@ -30,6 +31,7 @@ window.addEventListener('message', ({ data: m }) => {
     font(m.fontSize);
     folds = m.folds || [];
     setTasksState(m.tasks);
+    setSwim(m.swim);
     setHiddenMarks(null, m.hiddenText !== false);
     outlinePanel(!!m.outline, bar.outline);
     setMode(kanban ? 'board' : 'text');
@@ -47,11 +49,13 @@ window.addEventListener('message', ({ data: m }) => {
   } else if (m.type === 'resolved') {
     imageResolved(m.name, m.src);
   } else if (m.type === 'embedded') {
-    embedded(m.name, m.text);
+    embedded(m.name, m.text, !!m.board);
   } else if (m.type === 'pasted') {
     pasted(view, m.name, m.link);
   } else if (m.type === 'insert') {
     if (view) { view.dispatch(view.state.replaceSelection(m.text)); view.focus(); }
+  } else if (m.type === 'reveal' && m.line != null) {
+    revealLine(view, m.line);
   } else if (m.type === 'reveal') {
     if (mode === 'board' && kanban) return;
     revealAnchor(view, m.sub);

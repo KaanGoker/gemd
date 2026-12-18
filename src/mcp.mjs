@@ -2,15 +2,19 @@
 // Dual-era: modern clients (2026-07-28) send the version in every request's `_meta` and may call
 // `server/discover`; legacy clients (2025-11-25 and earlier) open with `initialize`.
 import { createInterface } from 'node:readline';
-import { TOOLS, ToolError } from './mcp-tools.mjs';
+import { ToolError, CommitError } from './mcp-tools.mjs';
+import { setTool } from './mcp-commit.mjs';
+import { ALL_TOOLS as TOOLS } from './mcp-edit.mjs';
 
 export const MODERN = '2026-07-28';
 export const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 export const VERSIONS = [MODERN, ...LEGACY];
 const PV = 'io.modelcontextprotocol/protocolVersion', CAPS = 'io.modelcontextprotocol/clientCapabilities';
 
-const INSTRUCTIONS = 'Tools for an Obsidian vault opened in Gemd. Paths are relative to the vault root with "/"; a bare note name works like an Obsidian [[link]]. '
-  + 'Change Kanban boards only with add_card, move_card and set_card_done: they write just the card lines and keep the file format. Call read_board first to see list titles and card indexes.';
+const INSTRUCTIONS = 'Tools for the Markdown notes of an Obsidian vault opened in Gemd. Only .md files inside the vault are touched. Paths are relative to the vault root with "/"; a bare note name works like an Obsidian [[link]]. '
+  + 'Never rewrite a whole note: read it (read_note, optionally one heading), then change only what you need with append_to_note, replace_section, insert_after_line, replace_text, set_property or create_note; each writes just those bytes. '
+  + 'Rename with rename_note so every link follows. Change Kanban boards only with add_card, move_card, set_card_done, set_card_date and add_subtask (read_board first for list titles and card indexes). '
+  + 'list_tasks shows open tasks with due dates; append_to_daily_note adds to today\'s note. Errors say how to fix the call. When approval is on, a write waits for the person and may be rejected.';
 
 export function createServer(root, version = '0.0.0') {
   const info = { name: 'gemd', title: 'Gemd vault', version };
@@ -21,8 +25,9 @@ export function createServer(root, version = '0.0.0') {
     const tool = TOOLS.find(t => t.name === params?.name);
     if (!tool) return { error: { code: -32602, message: `Unknown tool: ${params?.name}` } };
     let data;
+    setTool(tool.name);
     try { data = tool.run(root, params.arguments || {}); } catch (e) {
-      return { result: { content: [{ type: 'text', text: e instanceof ToolError ? e.message : `Error: ${e.message}` }], isError: true } };
+      return { result: { content: [{ type: 'text', text: e instanceof ToolError || e instanceof CommitError ? e.message : `Error: ${e.message}` }], isError: true } };
     }
     // A note reads best as itself; everything else as JSON, also given as structured content.
     const text = tool.name === 'read_note' ? data.content : JSON.stringify(data);

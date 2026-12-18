@@ -3,6 +3,7 @@
 import * as K from './kanban.mjs';
 import { GROUPS, groupByDate, plusDays } from './dategroups.mjs';
 import { SORTS, sortTasks } from './tasksort.mjs';
+import { swimGrid, retag, swimDrop } from './swim.mjs';
 import { vscode, root, text, setText, note, follow, esc, inline, today } from './shared.js';
 import { ownEdit, cardChanged } from './review.js';
 
@@ -44,7 +45,9 @@ const lanePath = l => (l.parent ? lanePath(l.parent) + ' / ' : '') + l.title;
 const isComplete = (s, lane) => (s['complete-lists'] || []).includes(lane.title);
 const searchKey = card => [card.text, ...card.subs.map(x => x.text)].join(' ').toLowerCase();
 const ddmmyy = () => { const [y, m, d] = today().split('-'); return `${d}/${m}/${y.slice(2)}`; };
-let query = '', showArchive = false, renameNext = null, menuEl = null;
+let query = '', showArchive = false, renameNext = null, menuEl = null, swimOn = false;
+// Swim lanes on or off for this board: kept by the host per board, never in the file.
+export const setSwim = on => { swimOn = !!on; };
 
 // Lucide-style line icons (ISC licence), 24x24 paths.
 const ICONS = {
@@ -76,6 +79,7 @@ const ICONS = {
   addTask: '<path d="M21 11a9 9 0 1 0-8 9"/><path d="m8 11 3 3 5-6"/><path d="M19 15v6M16 18h6"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   add: '<path d="M12 5v14M5 12h14"/>',
+  rows: '<rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/>',
   outline: '<path d="M21 12h-8M21 6H8M21 18h-8M3 6v4c0 1.1.9 2 2 2h3M3 10v6c0 1.1.9 2 2 2h3"/>',
 };
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
@@ -272,6 +276,7 @@ function applyFilter() {
 
 function cardEl(card, lane, li, s, drag) {
   const node = el('article', 'card' + (card.checked ? ' done' : ''));
+  node.dataset.start = card.start;
   if (cardChanged(text, card)) node.classList.add('changed');
   node.dataset.search = searchKey(card);
   node.draggable = true;
@@ -499,6 +504,7 @@ function setWhen(card, lane, d, t) {
 // In a sorted box a task takes no drop of its own (its place comes from the sort): the drop falls through to its list.
 function taskEl(card, lane, s, drag, sorted = false) {
   const node = el('article', 'card task' + (card.checked ? ' done' : ''));
+  node.dataset.start = card.start;
   if (cardChanged(text, card)) node.classList.add('changed');
   node.dataset.search = searchKey(card);
   // Drag a task onto another task to put it before that one, in that task's list.
@@ -834,6 +840,50 @@ function tasksView(lanes, s) {
   return wrap;
 }
 
+// Swim lanes: the lists stay columns and every tag gets a row; a card sits in the row of its first tag (No tag: none).
+// Dropping a card in another list moves it, in another row gives it that row's tag as its first tag.
+function swimView(lanes, s) {
+  const wrap = el('div', 'board swimboard'), grid = el('div', 'swim-grid'), shared = { v: null };
+  if (s['lane-width']) wrap.style.setProperty('--lane', s['lane-width'] + 'px');
+  grid.style.gridTemplateColumns = `repeat(${lanes.length || 1}, var(--lane))`;
+  grid.replaceChildren(...lanes.map(lane => { const h = el('div', 'swim-head'); h.append(el('h3', null, lanePath(lane)), el('small', null, String(lane.cards.length))); return h; }));
+  // Cards are found again by index after the first edit, which moves every offset.
+  const drop = (lane, li, row, before) => {
+    const d = shared.v;
+    shared.v = null;
+    if (!d?.card) return;
+    const src = lanes.findIndex(l => l.cards.some(c => c.start === d.card.start));
+    if (src < 0) return;
+    const ci = lanes[src].cards.findIndex(c => c.start === d.card.start), bi = before ? lane.cards.findIndex(c => c.start === before.start) : -1;
+    const plan = swimDrop(d.card, lanes[src], lane, row.tag, before);
+    if (plan.tag !== undefined) edit(retag(text, d.card, plan.tag));
+    if (!plan.move) return;
+    const now = boardLanes(), card = now[src].cards[ci], target = now[li];
+    if (card && target) edit(K.moveCard(text, card, target, bi >= 0 ? target.cards[bi] : null, isComplete(s, target)));
+  };
+  for (const row of swimGrid(lanes)) {
+    const label = el('div', 'swim-label');
+    label.append(el('span', row.tag ? 'tag' : 'swim-none', row.label), el('small', null, String(row.cells.reduce((n, c) => n + c.length, 0))));
+    grid.append(label);
+    lanes.forEach((lane, li) => {
+      const cell = el('div', 'swim-cell'), list = el('div', 'cards');
+      const proxy = { get v() { return shared.v; }, set v(x) { shared.v = x; }, drop: (_l, _i, before) => drop(lane, li, row, before) };
+      for (const card of row.cells[li]) list.append(cardEl(card, lane, li, s, proxy));
+      const add = el('button', 'add', '+ Add a card');
+      add.title = row.tag ? `New card in ${lane.title} with ${row.tag}` : `New card in ${lane.title}`;
+      add.onclick = () => inputIn(add, '', 'Card title, Enter to add, Esc to cancel', v => edit(K.addCard(text, lane, row.tag ? `${v.replace(/\s*\n\s*/g, ' ').trim()} ${row.tag}` : v, s['new-card-insertion-method'] === 'prepend')));
+      cell.append(list, add);
+      cell.ondragover = e => { if (shared.v?.card) { e.preventDefault(); cell.classList.add('over'); } };
+      cell.ondragleave = e => { if (!cell.contains(e.relatedTarget)) cell.classList.remove('over'); };
+      cell.ondrop = e => { e.preventDefault(); cell.classList.remove('over'); proxy.drop(lane, li, null); };
+      grid.append(cell);
+    });
+  }
+  wrap.append(grid);
+  wrap.onclick = e => { const a = e.target.closest('a[data-target],a[data-href]'); if (a) follow(a); };
+  return wrap;
+}
+
 function tableView(lanes, s) {
   const wrap = el('div', 'table-view');
   const table = el('table');
@@ -897,6 +947,8 @@ export function showBoard() {
     root.append(tableView(lanes, s));
   } else if (kind === 'tasks') {
     root.append(tasksView(lanes, s));
+  } else if (kind === 'board' && swimOn) {
+    root.append(swimView(lanes, s));
   } else {
     const board = el('div', 'board');
     if (s['lane-width']) board.style.setProperty('--lane', s['lane-width'] + 'px');
@@ -956,6 +1008,7 @@ export function toolbar(toggleMode) {
       ['sort', 'View as table', set('table')],
       ['tasks', 'View as tasks', set('tasks')],
       '-',
+      ...(['list', 'table', 'tasks'].includes(K.settings(text)['kanban-plugin']) ? [] : [['rows', swimOn ? 'Hide swim lanes' : 'Swim lanes by tag', () => { swimOn = !swimOn; vscode.postMessage({ type: 'swimState', on: swimOn }); showBoard(); }]]),
       ['archive', showArchive ? 'Hide archive' : 'Show archive', () => { showArchive = !showArchive; showBoard(); }],
     ]);
   };

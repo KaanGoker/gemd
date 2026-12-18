@@ -338,3 +338,46 @@ button.fold:hover, button.more:hover { color: var(--text); background: color-mix
 /* Group by date headings in a tasks box: smaller than section names, not draggable. */
 .tlist .gsec.ggroup { cursor: pointer; font-size: 0.95em; margin: 10px 0 2px -4px; color: var(--muted); }
 .tlist .gsec.ggroup.over { color: var(--accent); }
+
+/* swim lanes: tag rows over the lists */
+.board.swimboard { display: block; }
+.swim-grid { display: grid; gap: 8px 14px; align-items: start; width: max-content; }
+.swim-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-bottom: 2px solid var(--line); }
+.swim-head h3 { flex: 1; margin: 0; font-size: 1.05em; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.swim-head small, .swim-label small { color: var(--muted); background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 10px; padding: 0 8px; font-size: 0.85em; }
+.swim-label { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 10px; position: sticky; left: 0; width: max-content; font-weight: 650; }
+.swim-none { color: var(--muted); font-weight: 650; }
+.swim-cell { min-height: 54px; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--vscode-sideBar-background, #888) 80%, transparent); }
+.swim-cell.over { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); }
+.swim-cell .add { width: 100%; text-align: left; background: none; border: 0; color: var(--muted); padding: 4px; cursor: pointer; font: inherit; border-radius: 6px; opacity: 0.6; }
+.swim-cell .add:hover { color: var(--text); opacity: 1; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.swim-cell textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--accent); border-radius: 8px; padding: 8px; resize: vertical; }
+
+/* a board embedded in a note */
+.cm-note-embed.kb-box { border-left-color: var(--accent); cursor: default; }
+.kb-embed { font-size: 0.85em; line-height: 1.45; }
+.kb-lanes { display: flex; gap: 10px; align-items: flex-start; overflow-x: auto; padding: 2px 2px 8px; }
+.kb-empty { color: var(--muted); font-style: italic; padding: 8px 2px; }
+.kb-lane { flex: 1 1 180px; min-width: 170px; max-width: 260px; box-sizing: border-box; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--vscode-sideBar-background, #888) 80%, transparent); }
+.kb-lane.kb-over { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); }
+.kb-lane header { display: flex; align-items: center; gap: 6px; margin: 0 2px 6px; }
+.kb-lane h4 { flex: 1; margin: 0; font-size: 1em; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-lane small { color: var(--muted); background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 10px; padding: 0 7px; }
+.kb-cards { max-height: 320px; overflow-y: auto; }
+.kb-card { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; margin-bottom: 6px; cursor: grab; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+.kb-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.kb-card.dragging { opacity: 0.4; }
+.kb-card.kb-over { box-shadow: 0 -3px 0 var(--accent); }
+.kb-card.done .kb-body { color: var(--muted); text-decoration: line-through; }
+.kb-row { display: flex; gap: 6px; align-items: flex-start; }
+.kb-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kb-card input[type=checkbox] { margin: 3px 0 0; cursor: pointer; flex: none; accent-color: var(--accent); }
+.kb-card ul { list-style: none; margin: 4px 0 0 20px; padding: 0; font-size: 0.93em; }
+.kb-card li { display: flex; gap: 6px; }
+.kb-card li.done span { color: var(--muted); text-decoration: line-through; }
+.kb-embed a { color: var(--accent); cursor: pointer; }
+.kb-add { width: 100%; text-align: left; background: none; border: 0; color: var(--muted); padding: 4px; cursor: pointer; font: inherit; border-radius: 6px; }
+.kb-add:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.kb-lane textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--accent); border-radius: 8px; padding: 6px; resize: vertical; }
+.card.found { animation: found 2.4s ease-out; outline: 2px solid var(--accent); }
+@keyframes found { 0%, 60% { background: color-mix(in srgb, var(--accent) 28%, var(--bg)); } 100% { background: none; outline-color: transparent; } }

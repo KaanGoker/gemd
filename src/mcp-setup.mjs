@@ -10,11 +10,13 @@ export function mcpSetup(script, vault, win = process.platform === 'win32') {
   const [a, b] = [q(script), q(vault)];
   const claude = a && b && !/[\r\n\0]/.test(script + vault) ? `claude mcp add gemd -- node ${a} ${b}` : null;
   const cursor = JSON.stringify({ mcpServers: { gemd: { command: 'node', args: [script, vault] } } }, null, 2);
-  return { claude, cursor };
+  const claudeApprove = claude && `${claude} --approve`;
+  const cursorApprove = JSON.stringify({ mcpServers: { gemd: { command: 'node', args: [script, vault, '--approve'] } } }, null, 2);
+  return { claude, cursor, claudeApprove, cursorApprove };
 }
 
 // The text of the setup tab.
-export const setupDoc = ({ claude, cursor }) => `// Gemd MCP server: lets AI agents search this vault and edit its Kanban boards safely.
+export const setupDoc = ({ claude, cursor, claudeApprove, cursorApprove }) => `// Gemd MCP server: lets AI agents search, read and edit the Markdown notes and Kanban boards of this vault safely.
 // VS Code agent mode finds it on its own (MCP: List Servers shows "Gemd vault").
 //
 // Claude Code (on the clipboard when shown), run once in a terminal:
@@ -22,4 +24,11 @@ export const setupDoc = ({ claude, cursor }) => `// Gemd MCP server: lets AI age
 //
 // Cursor: put this in .cursor/mcp.json in the vault folder, or in ~/.cursor/mcp.json for every project:
 ${cursor}
+//
+// Optional: ask me before every agent edit. Add --approve; each write then waits for your Approve or Reject
+// in a notification (Show diff opens the change). This needs a VS Code window with Gemd open on this vault.
+// Claude Code:
+//   ${claudeApprove ?? '(not shown, see above)'}
+// Cursor:
+${cursorApprove.replace(/^/gm, '// ')}
 `;

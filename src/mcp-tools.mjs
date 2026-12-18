@@ -1,14 +1,16 @@
 // The vault tools of the Gemd MCP server: plain Node, no VS Code API.
 // Paths are vault-relative with `/`. Every board write goes through the kanban.mjs edits,
 // so only the touched lines change and the `%% kanban:settings` block is never rewritten.
-import { readdirSync, readFileSync, writeFileSync, statSync, realpathSync } from 'node:fs';
-import { join, resolve, relative, isAbsolute, sep, posix } from 'node:path';
+import { readdirSync, readFileSync, statSync, lstatSync, realpathSync } from 'node:fs';
+import { join, resolve, relative, isAbsolute, sep, posix, dirname } from 'node:path';
 import * as K from './kanban.mjs';
 import { splitLink, section } from './links.mjs';
 import { headings } from './headings.mjs';
+import { commit, CommitError } from './mcp-commit.mjs';
 
 export class ToolError extends Error {}
-const fail = msg => { throw new ToolError(msg); };
+export { CommitError };
+export const fail = msg => { throw new ToolError(msg); };
 
 const SKIP = new Set(['node_modules', 'venv', '.venv', '__pycache__', 'site-packages']);
 
@@ -28,11 +30,25 @@ export function notes(root, dir = '') {
 
 const within = (root, abs) => { const r = relative(root, abs); return r !== '..' && !r.startsWith('..' + sep) && !isAbsolute(r); };
 
-// The absolute path of `p` inside the vault; anything outside (`..`, an absolute path elsewhere, a symlink out) is refused.
+// The real path of `abs`, or when it does not exist yet, of its nearest existing parent folder.
+// Fails closed: a dangling symlink, a loop or an unreadable folder is an error, never a skipped check.
+function realOrParent(abs) {
+  for (let d = abs; ; d = dirname(d)) {
+    let st = null;
+    try { st = lstatSync(d); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (st) return realpathSync(d);
+    if (dirname(d) === d) return d;
+  }
+}
+
+// The absolute path of `p` inside the vault; anything outside (`..`, an absolute path elsewhere, a symlink out,
+// also one that points nowhere yet) is refused.
 export function locate(root, p) {
   const abs = resolve(root, p);
   if (!within(root, abs)) fail(`${p} is outside the vault`);
-  try { if (!within(realpathSync(root), realpathSync(abs))) fail(`${p} is outside the vault`); } catch (e) { if (e instanceof ToolError) throw e; }
+  let real;
+  try { real = realOrParent(abs); } catch { fail(`${p} is outside the vault, or leads through a broken symlink or an unreadable folder`); }
+  if (!within(realpathSync(root), real)) fail(`${p} is outside the vault`);
   return abs;
 }
 
@@ -55,8 +71,8 @@ export function findNote(root, ref) {
   return { path: hit, abs: join(root, hit), sub };
 }
 
-const read = abs => readFileSync(abs, 'utf8');
-const clip = (s, n = 200) => s.length > n ? s.slice(0, n - 3) + '...' : s;
+export const read = abs => readFileSync(abs, 'utf8');
+export const clip = (s, n = 200) => s.length > n ? s.slice(0, n - 3) + '...' : s;
 
 export function searchNotes(root, { query, limit = 20, folder } = {}) {
   const terms = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -118,7 +134,7 @@ export function backlinks(root, { path } = {}) {
 }
 
 // The board text with `\n` line ends (what kanban.mjs works on), and how to map its offsets back to the raw file.
-function load(root, ref) {
+export function load(root, ref) {
   const note = findNote(root, ref);
   const raw = read(note.abs);
   const bom = raw.startsWith('﻿') ? 1 : 0;
@@ -129,7 +145,7 @@ function load(root, ref) {
   return { ...note, raw, text, bom, crs };
 }
 
-const lanePath = lane => { const p = []; for (let l = lane; l; l = l.parent) p.unshift(l.title); return p.join(' / '); };
+export const lanePath = lane => { const p = []; for (let l = lane; l; l = l.parent) p.unshift(l.title); return p.join(' / '); };
 
 function cardInfo(card, index) {
   return {
@@ -171,7 +187,7 @@ function findList(lanes, ref, what = 'list') {
 }
 
 // A card by `card_index` in `list`, or by its text: exact, then any case, then a part of it; it must be unique.
-function findCard(lanes, args) {
+export function findCard(lanes, args) {
   const lane = args.list != null && args.list !== '' ? findList(lanes, args.list) : null;
   if (args.card_index != null) {
     if (!lane) fail('card_index needs list.');
@@ -191,14 +207,14 @@ function findCard(lanes, args) {
 }
 
 // Apply kanban.mjs changes (offsets in the `\n` text) to the raw file: offsets shift past BOM and `\r`, new line ends follow the file.
-function write(b, changes) {
+export function write(b, changes) {
   const stop = b.text.indexOf('\n%% kanban:settings');
   if (stop !== -1 && changes.some(c => c.from > stop + 1 || c.to > stop + 1)) fail('Refused: the edit would touch the kanban settings block.');
   const before = n => { let lo = 0, hi = b.crs.length; while (lo < hi) { const m = (lo + hi) >> 1; if (b.crs[m] < n) lo = m + 1; else hi = m; } return lo; };
   const at = n => n + b.bom + before(n);
   const eol = b.crs.length * 2 > (b.text.match(/\n/g) || []).length ? '\r\n' : '\n';
   const raw = K.apply(b.raw, changes.map(c => ({ from: at(c.from), to: at(c.to), insert: c.insert.replace(/\n/g, eol) })));
-  if (raw !== b.raw) writeFileSync(b.abs, raw);
+  commit([{ path: b.path, abs: b.abs, before: b.raw, after: raw }]);
   return raw !== b.raw;
 }
 
@@ -241,14 +257,14 @@ export function setCardDone(root, args = {}) {
   return { board: b.path, list: lanePath(lane), card: card.text, done: args.done, changed, line: where(b.text, card.start) };
 }
 
-const str = description => ({ type: 'string', description });
-const BOARD = str('The board note: vault path like "Boards/Project Board.md", or its name.');
-const CARD = {
+export const str = description => ({ type: 'string', description });
+export const BOARD = str('The board note: vault path like "Boards/Project Board.md", or its name.');
+export const CARD = {
   card: str('The card by its text: exact, any case, or a unique part of it.'),
   card_index: { type: 'integer', minimum: 0, description: 'Or the card by its index (from 0) in list, as read_board shows it.' },
 };
-const RO = { readOnlyHint: true, openWorldHint: false };
-const RW = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+export const RO = { readOnlyHint: true, openWorldHint: false };
+export const RW = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 // The tool list: name, schema, annotations and handler, in the order tools/list returns them.
 export const TOOLS = [

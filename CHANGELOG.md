@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0
+
+- Boards inside notes: a Kanban board embedded with `![[Board]]` is a live board in live preview and reading view. Tick cards, add a card and drag cards between lists; every edit goes to the board file as a minimal change and the note never changes. Outside changes to the board file show up in the embed, and the header opens the board.
+- Swim lanes: "Swim lanes by tag" in the board view menu splits the cards into one row per tag (first tag counts, untagged cards in "No tag"). Drag a card to another list to move it, to another row to change its first tag. Kept per board in the workspace, never in the file.
+- Backlinks show the line where each link sits, with the link highlighted, grouped by note. Click to open the note at that line; a board opens at the card.
+- New "Unlinked mentions" group in Backlinks: notes that say this note's title as plain text, each with a "Link it" button that turns that one mention into a link with a single small edit.
+- New command Gemd: Search Vault (Ctrl+Alt+F): search over note titles, headings and Kanban cards as you type, then open the note at the heading or the board at the card. Queries of 1 to 4 letters match only as one piece or at word starts; longer ones are fuzzy.
+- New command Gemd: Open Graph View: a graph of the vault with hover titles, click to open, drag, zoom and pan, a search box that highlights notes, a Local graph switch and an Orphans switch.
+- The MCP server has 20 tools. New: create_note, append_to_note, replace_section, insert_after_line, replace_text, rename_note, get_properties, set_property, list_tasks, set_card_date, add_subtask, append_to_daily_note.
+- Agent writes change only the bytes they need, keep line endings, and refuse non-Markdown paths, paths outside the vault and Kanban settings blocks. New files are created exclusively and never through a symlink out of the vault.
+- rename_note updates every wikilink and Markdown link to the note across the vault, skipping code. set_property edits one front matter key and keeps the rest. list_tasks lists open tasks from notes and boards with their due dates.
+- Optional approval mode: start the server with `--approve` or set `gemd.mcp.approveWrites`, and every agent write waits for Approve or Reject in VS Code, with Show diff. Off by default.
+- The "What's new" tour is now "What's new in Gemd 2.0", with a step and a demo note for each new feature.
+
 ## 1.1.3
 
 - Tasks view: hovering a task shows an Add a subtask button next to the date button, and every named section shows an Add a task button next to its name, so neither needs the menu.

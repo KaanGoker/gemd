@@ -7,7 +7,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { buildSync } from 'esbuild';
-import { TOOLS, searchNotes, readNote, backlinks, listBoards, readBoard, addCard, moveCard, setCardDone, ToolError } from '../src/mcp-tools.mjs';
+import { ALL_TOOLS as TOOLS } from '../src/mcp-edit.mjs';
+import { searchNotes, readNote, backlinks, listBoards, readBoard, addCard, moveCard, setCardDone, ToolError } from '../src/mcp-tools.mjs';
 import { createServer, MODERN } from '../src/mcp.mjs';
 import { mcpSetup, setupDoc } from '../src/mcp-setup.mjs';
 
@@ -41,7 +42,8 @@ function oneLineMoved(before, after) {
 }
 
 test('tools have names, descriptions and object schemas', () => {
-  assert.deepEqual(TOOLS.map(t => t.name), ['search_notes', 'read_note', 'backlinks', 'list_boards', 'read_board', 'add_card', 'move_card', 'set_card_done']);
+  assert.deepEqual(TOOLS.map(t => t.name), ['search_notes', 'read_note', 'backlinks', 'list_boards', 'read_board', 'add_card', 'move_card', 'set_card_done',
+    'create_note', 'append_to_note', 'replace_section', 'insert_after_line', 'replace_text', 'rename_note', 'get_properties', 'set_property', 'list_tasks', 'set_card_date', 'add_subtask', 'append_to_daily_note']);
   for (const t of TOOLS) {
     assert.match(t.name, /^[a-z_]+$/);
     assert.ok(t.description.length > 20);
@@ -258,7 +260,7 @@ test('protocol: legacy initialize, modern per-request _meta, discover, errors', 
   assert.ok(disc.result.supportedVersions.includes(MODERN));
   assert.deepEqual(disc.result._meta['io.modelcontextprotocol/serverInfo'], { name: 'gemd', title: 'Gemd vault', version: '9.9.9' });
   const list = handle({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: { _meta: meta } });
-  assert.equal(list.result.tools.length, 8);
+  assert.equal(list.result.tools.length, 20);
   assert.equal(list.result.tools[0].run, undefined);
   const bad = handle({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: { _meta: { ...meta, 'io.modelcontextprotocol/protocolVersion': '1900-01-01' } } });
   assert.equal(bad.error.code, -32022);
@@ -274,7 +276,7 @@ test('protocol: legacy initialize, modern per-request _meta, discover, errors', 
   assert.equal(handle({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
   const l2 = handle({ jsonrpc: '2.0', id: 8, method: 'tools/list' });
   assert.equal(l2.result.resultType, undefined);
-  assert.equal(l2.result.tools.length, 8);
+  assert.equal(l2.result.tools.length, 20);
   // Tool calls.
   const ok = handle({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'list_boards', arguments: {} } });
   assert.equal(ok.result.isError, false);
@@ -338,7 +340,8 @@ test('stdio smoke test: node dist/mcp.js <vault> answers initialize, tools/list 
   assert.deepEqual(answers.map(a => a.id), [1, 2, 3]);
   assert.equal(answers[0].result.protocolVersion, '2025-11-25');
   assert.equal(answers[0].result.serverInfo.version, 'test');
-  assert.ok(answers[1].result.tools.some(t => t.name === 'move_card'));
+  assert.deepEqual(answers[1].result.tools.map(t => t.name), TOOLS.map(t => t.name));
+  assert.equal(answers[1].result.tools.length, 20);
   assert.equal(answers[2].result.isError, false);
   assert.equal(oneLineAdded(before, read(v, BOARD)), '- [ ] From the smoke test');
 });

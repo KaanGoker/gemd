@@ -1,11 +1,15 @@
 const vscode = require('vscode');
 const path = require('path');
 const { splitLink, section } = require('./links.mjs');
+const { isKanban } = require('./kanban.mjs');
 const { withGemd, shouldAsk } = require('./onboard.mjs');
 const hidden = require('./hiddenHost.js');
 const { mcpSetup, setupDoc } = require('./mcp-setup.mjs');
 const V = require('./vault.mjs');
+const N = require('./navigate.mjs');
+const nav = require('./navHost.js');
 const demo = require('./demo.js');
+const approvals = require('./approveHost.js');
 
 const VIEW = 'gemd.markdown';
 const EXCLUDE = '**/node_modules/**';
@@ -49,10 +53,16 @@ const decode = s => { try { return decodeURIComponent(s); } catch { return s; } 
 
 // Open notes by uri, so a link to `Note#Heading` can scroll there once its webview is ready.
 const panels = new Map(), reveals = new Map();
-function reveal(uri, sub) {
+function reveal(uri, sub, line) {
   const p = panels.get(uri.toString());
-  if (p?.ready) p.panel.webview.postMessage({ type: 'reveal', sub });
-  else reveals.set(uri.toString(), sub);
+  if (p?.ready) p.panel.webview.postMessage({ type: 'reveal', sub, line });
+  else reveals.set(uri.toString(), { sub, line });
+}
+
+// A note in Gemd, at a 0-based line (the line of a link, a heading or a board card) when one is given.
+async function openAt(uri, line) {
+  await vscode.commands.executeCommand('vscode.openWith', uri, VIEW);
+  if (line != null) reveal(uri, undefined, line);
 }
 
 async function openLink(link, from) {
@@ -291,9 +301,20 @@ function provider(ctx) {
       // `own`: an undo or redo of edits made in Gemd, which the review of outside changes leaves out.
       const post = (own = false) => panel.webview.postMessage({ type: 'update', text: doc.getText(), own });
       let pending = 0, queue = Promise.resolve(), saveTimer;
+      // Boards embedded in this note (`![[Board]]`): link name to the board file; edits go to that file, never to this note.
+      const boards = new Map(), boardSaves = new Map();
+      let boardPending = 0;
+      const boardText = async u => vscode.workspace.textDocuments.find(d => d.uri.toString() === u.toString())?.getText() ?? await readText(u);
+      const sendBoard = async (u, except) => {
+        let text;
+        try { text = await boardText(u); } catch { return; }
+        for (const [name, bu] of boards) if (name !== except && bu.toString() === u.toString()) panel.webview.postMessage({ type: 'embedded', name, text, board: true });
+      };
+      entry.board = u => { if (boardPending === 0 && [...boards.values()].some(b => b.toString() === u.toString())) sendBoard(u); };
       // Changes from elsewhere (undo, git, Syncthing, another editor) go to the webview; our own edits do not echo back.
       const sub = vscode.workspace.onDidChangeTextDocument(e => {
         if (e.document === doc && pending === 0 && e.contentChanges.length) post(e.reason !== undefined);
+        else if (e.document !== doc && e.contentChanges.length) entry.board(e.document.uri);
       });
       // Save like Obsidian: a clean document is reloaded by VS Code when the file changes on disk; a dirty one is not.
       const save = () => { saveTimer = undefined; doc.save(); };
@@ -302,13 +323,14 @@ function provider(ctx) {
         if (e.affectsConfiguration('gemd.fontSize')) panel.webview.postMessage({ type: 'font', fontSize: fontSize() });
         if (e.affectsConfiguration('gemd.hiddenText.warn')) panel.webview.postMessage({ type: 'hiddenText', on: hidden.on() });
       });
-      panel.onDidDispose(() => { if (panels.get(key) === entry) panels.delete(key); sub.dispose(); cfg.dispose(); if (saveTimer) { clearTimeout(saveTimer); save(); } });
+      panel.onDidDispose(() => { if (panels.get(key) === entry) panels.delete(key); sub.dispose(); cfg.dispose(); if (saveTimer) { clearTimeout(saveTimer); save(); } for (const b of boardSaves.values()) { clearTimeout(b.timer); b.d.save(); } });
       panel.webview.onDidReceiveMessage(m => {
         if (m.type === 'ready') {
           panel.webview.postMessage({
             type: 'init', text: doc.getText(), fontSize: fontSize(), title: path.posix.basename(doc.uri.path, '.md'),
             folds: ctx.workspaceState.get('gemd.folds', {})[doc.uri.toString()] || [], outline: ctx.globalState.get('gemd.outline', false),
             tasks: ctx.workspaceState.get('gemd.tasks', {})[doc.uri.toString()],
+            swim: !!ctx.workspaceState.get('gemd.swim', {})[doc.uri.toString()],
             hiddenText: hidden.on(),
           });
           // Every note as `[[` would write it from here under app.json's link format; Markdown links when it asks for them.
@@ -317,7 +339,7 @@ function provider(ctx) {
             names: [...new Set(ix.paths().filter(p => /\.md$/i.test(p)).map(p => V.linkPath(ix, p, rel(doc.uri) || '', app.newLinkFormat)))].sort(),
           }));
           entry.ready = true;
-          if (reveals.has(key)) { panel.webview.postMessage({ type: 'reveal', sub: reveals.get(key) }); reveals.delete(key); }
+          if (reveals.has(key)) { panel.webview.postMessage({ type: 'reveal', ...reveals.get(key) }); reveals.delete(key); }
         }
         else if (m.type === 'edit') {
           queue = queue.then(async () => {
@@ -340,6 +362,27 @@ function provider(ctx) {
           const st = { hidden: (m.state?.hidden || []).map(String), folded: (m.state?.folded || []).map(String), shut: (m.state?.shut || []).map(String), side: m.state?.side !== false, groups: (m.state?.groups || []).map(String), gshut: (m.state?.gshut || []).map(String), sort: Object.fromEntries(Object.entries(m.state?.sort || {}).filter(([, v]) => ['soon', 'late', 'title'].includes(v))) };
           if (st.hidden.length || st.folded.length || st.shut.length || !st.side || st.groups.length || st.gshut.length || Object.keys(st.sort).length) all[key] = st; else delete all[key];
           ctx.workspaceState.update('gemd.tasks', all);
+        } else if (m.type === 'swimState') {
+          // Swim lanes on or off, per board, outside the file.
+          const all = { ...ctx.workspaceState.get('gemd.swim', {}) }, key = doc.uri.toString();
+          if (m.on) all[key] = true; else delete all[key];
+          ctx.workspaceState.update('gemd.swim', all);
+        } else if (m.type === 'boardEdit') {
+          // An edit made in an embedded board: line/character edits on the board file, then saved like a note.
+          const u = boards.get(String(m.name));
+          if (!u) return;
+          queue = queue.then(async () => {
+            const edit = new vscode.WorkspaceEdit();
+            for (const c of m.changes) edit.replace(u, new vscode.Range(c.from.line, c.from.ch, c.to.line, c.to.ch), c.insert);
+            boardPending++;
+            let ok = false, d;
+            try { d = await vscode.workspace.openTextDocument(u); ok = await vscode.workspace.applyEdit(edit); } finally { boardPending--; }
+            if (!ok || !d) return sendBoard(u);
+            sendBoard(u, String(m.name)); // the same board under another link name
+            const k = u.toString();
+            clearTimeout(boardSaves.get(k)?.timer);
+            boardSaves.set(k, { d, timer: setTimeout(() => { boardSaves.delete(k); d.save(); }, 300) });
+          });
         } else if (m.type === 'outline') ctx.globalState.update('gemd.outline', !!m.open);
         else if (m.type === 'open') openLink(m.target, doc.uri);
         else if (m.type === 'warn') vscode.window.showWarningMessage(String(m.text));
@@ -353,9 +396,10 @@ function provider(ctx) {
           // `![[Note]]`, `![[Note#Heading]]`: the text to show, or null when the note or the part is missing.
           const name = String(m.name), [file, sub] = splitLink(name);
           (file ? resolve(file, doc.uri) : Promise.resolve(doc.uri)).then(async u => {
-            let body = null;
-            if (u) try { body = section(await readText(u), sub); } catch { /* unreadable: shown as missing */ }
-            panel.webview.postMessage({ type: 'embedded', name, text: body });
+            let body = null, board = false;
+            // A Kanban file embeds as a live board, whole; the host keeps which file it is for the edits that follow.
+            if (u) try { const raw = await boardText(u); board = !sub && isKanban(raw.replace(/\r\n/g, '\n')); if (board) boards.set(name, u); body = board ? raw : section(raw, sub); } catch { /* unreadable: shown as missing */ }
+            panel.webview.postMessage({ type: 'embedded', name, text: body, board });
           });
         } else if (m.type === 'paste') {
           pasteImage(doc.uri, String(m.ext), String(m.data)).then(r => r && panel.webview.postMessage({ type: 'pasted', ...r }),
@@ -370,47 +414,110 @@ function provider(ctx) {
   };
 }
 
+// The entries of a group under the note each one sits in, notes in path order, entries in line order.
+function byNote(items) {
+  const by = new Map();
+  for (const x of items) { const k = x.uri.toString(); if (!by.has(k)) by.set(k, { file: x.uri, items: [] }); by.get(k).items.push(x); }
+  return [...by.values()].sort((a, b) => a.file.path.localeCompare(b.file.path)).map(g => (g.items.sort((a, b) => a.l.line - b.l.line || a.l.from - b.l.from), g));
+}
+
 class Backlinks {
   constructor() {
     this.changed = new vscode.EventEmitter();
     this.onDidChangeTreeData = this.changed.event;
     this.index = null;
+    this.version = 0;
   }
   refresh() { clearTimeout(this.timer); this.timer = setTimeout(() => this.changed.fire(), 200); }
+  // Per note: its links with the line they sit in, its search entries (title, headings, cards) and its text (for unlinked mentions).
   async read(uri) {
     try {
       const text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
-      const links = [];
+      const links = [], path = rel(uri);
       text.split('\n').forEach((line, i) => {
-        for (const l of V.linkTargets(line)) if (l.path) links.push({ path: l.path, name: noteName(l.path), line: i, text: line.trim() });
+        for (const l of N.linkSpans(line)) if (l.path) links.push({ path: l.path, name: noteName(l.path), line: i, from: l.from, to: l.to, text: line });
       });
-      this.index.set(uri.toString(), { uri, links });
+      this.index.set(uri.toString(), { uri, links, text: text.length < 400000 ? text : '', entries: path ? N.searchEntries(path, text) : [] });
     } catch {
       this.index.delete(uri.toString());
     }
+    this.version++;
   }
-  async getChildren() {
-    if (!this.index) {
+  drop(uri) { this.index?.delete(uri.toString()); this.version++; }
+  load() {
+    return this.loading ??= (async () => {
       this.index = new Map();
       await Promise.all((await vscode.workspace.findFiles('**/*.md', EXCLUDE)).map(u => this.read(u)));
-    }
-    const cur = activeUri();
-    if (!cur || !cur.path.endsWith('.md')) return [];
-    // A link counts when it resolves to this note from its own note, like Obsidian; the name check only skips the rest fast.
+      return this.index;
+    })();
+  }
+  // A link counts when it resolves to this note from its own note, like Obsidian; the name check only skips the rest fast.
+  async linked(cur) {
     const name = noteName(cur.path), out = [], ix = await vaultIndex(), here = rel(cur);
     for (const { uri, links } of this.index.values()) {
       if (uri.toString() === cur.toString()) continue;
-      for (const l of links) if (l.name === name && (here == null || V.resolve(ix, l.path, rel(uri) || '') === here)) out.push({ uri, l });
+      for (const l of links) if (l.name === name && (here == null || V.resolve(ix, l.path, rel(uri) || '') === here)) out.push({ uri, l, kind: 'link' });
     }
     return out;
   }
-  getTreeItem({ uri, l }) {
-    const item = new vscode.TreeItem(path.posix.basename(uri.path, '.md'));
-    item.description = l.text.slice(0, 100);
-    item.tooltip = `${vscode.workspace.asRelativePath(uri)}:${l.line + 1}\n${l.text}`;
-    item.command = { command: 'vscode.openWith', title: 'Open', arguments: [uri, VIEW] };
+  // Notes that say this note's title without linking to it (a note that already links here is left out, like Obsidian).
+  async unlinked(cur, linked) {
+    const here = rel(cur), title = path.posix.basename(cur.path, '.md'), out = [];
+    if (here == null || title.trim().length < 3) return out;
+    const has = new Set(linked.map(x => x.uri.toString())), probe = new RegExp(title.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    for (const { uri, text } of this.index.values()) {
+      if (!text || uri.toString() === cur.toString() || has.has(uri.toString()) || !probe.test(text)) continue;
+      const lines = text.split('\n');
+      for (const m of N.mentions(text, title)) out.push({ uri, kind: 'mention', m, title, target: here, l: { line: m.line, from: m.from, to: m.to, text: lines[m.line] } });
+    }
+    return out;
+  }
+  async getChildren(el) {
+    const cur = activeUri();
+    if (!cur || !cur.path.endsWith('.md')) return [];
+    await this.load();
+    if (!el) {
+      const linked = await this.linked(cur);
+      return [{ group: 'Linked mentions', items: linked, open: true }, { group: 'Unlinked mentions', lazy: () => this.unlinked(cur, linked) }];
+    }
+    if (el.group) { el.items ??= await el.lazy(); return byNote(el.items); }
+    return el.file ? el.items : [];
+  }
+  getTreeItem(el) {
+    if (el.group) {
+      const item = new vscode.TreeItem(el.group, el.open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+      if (el.items) item.description = String(el.items.length);
+      return item;
+    }
+    if (el.file) {
+      const item = new vscode.TreeItem(path.posix.basename(el.file.path, '.md'), vscode.TreeItemCollapsibleState.Expanded);
+      item.description = String(el.items.length);
+      item.tooltip = vscode.workspace.asRelativePath(el.file);
+      item.resourceUri = el.file;
+      item.iconPath = vscode.ThemeIcon.File;
+      item.command = { command: 'gemd.openAt', title: 'Open', arguments: [el.file] };
+      return item;
+    }
+    const { uri, l } = el, s = N.snippet(l.text, l.from, l.to, 64);
+    const item = new vscode.TreeItem({ label: s.text, highlights: [s.hl] });
+    item.tooltip = `${vscode.workspace.asRelativePath(uri)}:${l.line + 1}\n${l.text.trim()}`;
+    item.command = { command: 'gemd.openAt', title: 'Open', arguments: [uri, l.line] };
+    if (el.kind === 'mention') item.contextValue = 'gemd.unlinked';
     return item;
   }
+}
+
+// "Link it": the plain mention becomes a link with one range edit; the rest of the file is not touched.
+async function linkMention(el) {
+  if (!el?.m) return;
+  const doc = await vscode.workspace.openTextDocument(el.uri);
+  const line = el.m.line < doc.lineCount ? doc.lineAt(el.m.line).text : '';
+  if (line.slice(el.m.from, el.m.to).toLowerCase() !== el.title.toLowerCase()) return vscode.window.showInformationMessage('That line changed, so nothing was linked.');
+  const [ix, app] = await Promise.all([vaultIndex(), appConfig()]);
+  const e = N.linkItEdit(ix, line, el.m, el.target, rel(el.uri) || '', { format: app.newLinkFormat, markdown: !!app.useMarkdownLinks });
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(el.uri, new vscode.Range(el.m.line, e.from, el.m.line, e.to), e.insert);
+  if (await vscode.workspace.applyEdit(edit)) await doc.save();
 }
 
 let isVault = false;
@@ -444,11 +551,11 @@ const mcpScript = ctx => vscode.Uri.joinPath(ctx.extensionUri, 'dist', 'mcp.js')
 function registerMcp(ctx) {
   if (typeof vscode.lm?.registerMcpServerDefinitionProvider !== 'function' || typeof vscode.McpStdioServerDefinition !== 'function') return;
   const changed = new vscode.EventEmitter();
-  ctx.subscriptions.push(changed, vscode.workspace.onDidChangeWorkspaceFolders(() => changed.fire()), vscode.lm.registerMcpServerDefinitionProvider('gemd.vault', {
+  ctx.subscriptions.push(changed, vscode.workspace.onDidChangeWorkspaceFolders(() => changed.fire()), vscode.workspace.onDidChangeConfiguration(e => { if (e.affectsConfiguration('gemd.mcp.approveWrites')) changed.fire(); }), vscode.lm.registerMcpServerDefinitionProvider('gemd.vault', {
     onDidChangeMcpServerDefinitions: changed.event,
     provideMcpServerDefinitions: () => (vscode.workspace.workspaceFolders || []).filter(f => f.uri.scheme === 'file').slice(0, 1).map(f =>
       // process.execPath is the editor's own Node.js; ELECTRON_RUN_AS_NODE makes the desktop binary act as plain node.
-      new vscode.McpStdioServerDefinition('Gemd vault', process.execPath, [mcpScript(ctx), f.uri.fsPath], { ELECTRON_RUN_AS_NODE: '1' }, ctx.extension?.packageJSON?.version)),
+      new vscode.McpStdioServerDefinition('Gemd vault', process.execPath, [mcpScript(ctx), f.uri.fsPath, ...(vscode.workspace.getConfiguration('gemd').get('mcp.approveWrites', false) ? ['--approve'] : [])], { ELECTRON_RUN_AS_NODE: '1' }, ctx.extension?.packageJSON?.version)),
   }));
 }
 
@@ -466,16 +573,19 @@ async function activate(ctx) {
   const backlinks = new Backlinks();
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.md');
   const files = vscode.workspace.createFileSystemWatcher('**/*', false, true, false);
-  const reindex = uri => { if (backlinks.index && !uri.path.includes('/node_modules/')) backlinks.read(uri).then(() => backlinks.refresh()); };
+  const boardFile = uri => { for (const p of panels.values()) p.board?.(uri); };
+  const reindex = uri => { if (backlinks.index && !uri.path.includes('/node_modules/')) backlinks.read(uri).then(() => { backlinks.refresh(); navigation.graphChanged(); }); };
+  const navigation = nav.register(ctx, { notes: backlinks, vaultIndex, rel, abs, activeUri, openAt });
   ctx.subscriptions.push(
     vscode.window.registerCustomEditorProvider(VIEW, provider(ctx), { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.window.registerTreeDataProvider('gemd.backlinks', backlinks),
     vscode.window.tabGroups.onDidChangeTabs(() => backlinks.refresh()),
     watcher,
     watcher.onDidChange(reindex),
+    watcher.onDidChange(boardFile),
     watcher.onDidCreate(reindex),
     vscode.workspace.onDidRenameFiles(e => { if (isVault) updateLinks(e.files); }),
-    watcher.onDidDelete(uri => { backlinks.index?.delete(uri.toString()); backlinks.refresh(); }),
+    watcher.onDidDelete(uri => { backlinks.drop(uri); backlinks.refresh(); navigation.graphChanged(); }),
     files,
     files.onDidCreate(async uri => {
       if (!vaultIx || rel(uri) == null) return;
@@ -483,6 +593,8 @@ async function activate(ctx) {
       indexed(ix => found.forEach(u => ix.add(rel(u))));
     }),
     files.onDidDelete(uri => { const p = rel(uri); if (p) indexed(ix => ix.remove(p)); }),
+    vscode.commands.registerCommand('gemd.openAt', openAt),
+    vscode.commands.registerCommand('gemd.linkMention', linkMention),
     vscode.commands.registerCommand('gemd.openToday', openToday),
     vscode.commands.registerCommand('gemd.insertTemplate', insertTemplate),
     vscode.commands.registerCommand('gemd.open', uri => vscode.commands.executeCommand('vscode.openWith', uri || activeUri(), VIEW)),
@@ -502,6 +614,7 @@ async function activate(ctx) {
     vscode.commands.registerCommand('gemd.formatKey', () => {}),
     vscode.commands.registerCommand('gemd.openText', uri => vscode.commands.executeCommand('vscode.openWith', uri || activeUri(), 'default')),
   );
+  try { approvals.register(ctx); } catch (err) { console.error('Gemd: approvals not watched', err); }
   try { registerMcp(ctx); } catch (err) { console.error('Gemd: MCP server not registered', err); }
   // Only an Obsidian vault gets Ctrl+N for notes and the New tab page.
   const root = vscode.workspace.workspaceFolders?.[0]?.uri;

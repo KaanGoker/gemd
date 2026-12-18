@@ -6,11 +6,11 @@ import { posix } from 'node:path';
 
 const listeners = [], posted = [], opened = [], external = [], written = [], created = [], deleted = [], renamed = [];
 const texts = {}, dirs = new Set();
-let doc, files = [], answer;
+let doc, files = [], answer, boardDoc = null;
 
 const uri = p => ({ path: p, toString: () => 'file://' + p });
 class Range { constructor(a, b, c, d) { Object.assign(this, { a, b, c, d }); } }
-class WorkspaceEdit { constructor() { this.edits = []; } replace(_u, r, t) { this.edits.push([r, t]); } }
+class WorkspaceEdit { constructor() { this.edits = []; } replace(u, r, t) { this.edits.push([r, t, u]); } }
 const offset = (text, line, ch) => text.split('\n').slice(0, line).reduce((n, l) => n + l.length + 1, 0) + ch;
 
 const vscode = {
@@ -23,7 +23,7 @@ const vscode = {
   commands: { executeCommand: (...a) => opened.push(a) },
   workspace: {
     workspaceFolders: [],
-    onDidChangeTextDocument: f => { listeners.push(f); return { dispose() {} }; },
+    onDidChangeTextDocument: f => { listeners.push(f); return { dispose() { listeners.splice(listeners.indexOf(f), 1); } }; },
     findFiles: async () => files,
     fs: {
       stat: async u => { if (dirs.has(u.path)) return { type: 2 }; if (!files.some(f => f.path === u.path)) throw new Error('ENOENT'); return { type: 1 }; },
@@ -32,11 +32,13 @@ const vscode = {
       createDirectory: async () => {},
     },
     // Like VS Code: all ranges refer to the text before the edit, inserted \n become the document EOL.
+    openTextDocument: async u => (boardDoc && u.path === boardDoc.uri.path ? boardDoc : doc),
     applyEdit: async edit => {
-      const old = doc.text;
-      const parts = edit.edits.map(([r, t]) => [offset(old, r.a, r.b), offset(old, r.c, r.d), t.replace(/\n/g, doc.eol)]);
-      for (const [a, b, t] of parts.sort((x, y) => y[0] - x[0])) doc.text = doc.text.slice(0, a) + t + doc.text.slice(b);
-      listeners.forEach(f => f({ document: doc, contentChanges: [1] }));
+      const d = boardDoc && edit.edits[0]?.[2]?.path === boardDoc.uri.path ? boardDoc : doc;
+      const old = d.text;
+      const parts = edit.edits.map(([r, t]) => [offset(old, r.a, r.b), offset(old, r.c, r.d), t.replace(/\n/g, d.eol)]);
+      for (const [a, b, t] of parts.sort((x, y) => y[0] - x[0])) d.text = d.text.slice(0, a) + t + d.text.slice(b);
+      listeners.forEach(f => f({ document: d, contentChanges: [1] }));
       return true;
     },
   },
@@ -74,12 +76,13 @@ const memento = () => { const m = new Map(); return { get: (k, d) => m.has(k) ? 
 ext.activate({ subscriptions: { push: (...a) => subs.push(...a) }, extensionUri: 'ext', workspaceState: memento(), globalState: memento() });
 
 let receive;
+const closers = [];
 function open(text, eol) {
   doc = { text, eol, saves: 0, getText() { return this.text; }, save() { this.saves++; return Promise.resolve(true); }, uri: uri('/v/a.md') };
   posted.length = 0;
   const panel = {
     webview: { options: {}, cspSource: 'csp', asWebviewUri: u => 'webview:' + (u.path || u), postMessage: m => posted.push(m), onDidReceiveMessage: f => { receive = f; } },
-    onDidDispose: () => {},
+    onDidDispose: f => { closers.push(f); },
   };
   provider.resolveCustomTextEditor(doc, panel);
 }
@@ -354,4 +357,78 @@ test('a rename rewrites only the link paths that pointed to the file', async () 
   vscode.workspace.applyEdit = applyEdit;
   const t = texts['/v/Notes/x.md'];
   assert.deepEqual(applied.map(([a, b, ins]) => [t.slice(a, b), ins]), [['old note', 'New One'], ['../Old%20Note.md', 'New%20One.md']]);
+});
+
+const BOARD = '---\n\nkanban-plugin: board\n\n---\n\n## To do\n\n- [ ] one\n- [ ] two\n\n## Done\n\n\n';
+
+test('an embedded Kanban file is sent whole and flagged; a note embed is not', async () => {
+  open('![[Project Board]]\n![[Plain]]\n', '\n');
+  await setFiles(['Project Board.md', 'Plain.md']);
+  texts['/v/Project Board.md'] = BOARD;
+  texts['/v/Plain.md'] = '# Plain\nhello\n';
+  receive({ type: 'embed', name: 'Project Board' });
+  receive({ type: 'embed', name: 'Plain' });
+  await settle();
+  assert.deepEqual(posted.find(m => m.name === 'Project Board'), { type: 'embedded', name: 'Project Board', text: BOARD, board: true });
+  assert.equal(posted.find(m => m.name === 'Plain').board, false);
+  // `.md` in the link and a section: a section of a board is no board.
+  receive({ type: 'embed', name: 'Project Board.md' });
+  receive({ type: 'embed', name: 'Project Board#Done' });
+  await settle();
+  assert.equal(posted.find(m => m.name === 'Project Board.md').board, true);
+  assert.equal(posted.find(m => m.name === 'Project Board#Done').board, false);
+  closers.splice(0).forEach(f => f());
+});
+
+test('an edit from an embedded board lands on the board file only, saves, and does not echo back', async () => {
+  open('![[Project Board]]\n', '\n');
+  await setFiles(['Project Board.md']);
+  texts['/v/Project Board.md'] = BOARD;
+  boardDoc = { text: BOARD, eol: '\n', saves: 0, getText() { return this.text; }, save() { this.saves++; return Promise.resolve(true); }, uri: uri('/v/Project Board.md') };
+  vscode.workspace.openTextDocument = async () => boardDoc;
+  vscode.workspace.textDocuments = [boardDoc];
+  receive({ type: 'ready' });
+  receive({ type: 'embed', name: 'Project Board' });
+  await settle();
+  posted.length = 0;
+  receive({ type: 'boardEdit', name: 'Project Board', changes: [{ from: { line: 8, ch: 3 }, to: { line: 8, ch: 4 }, insert: 'x' }] });
+  receive({ type: 'boardEdit', name: 'Unknown', changes: [{ from: { line: 0, ch: 0 }, to: { line: 0, ch: 0 }, insert: 'NO' }] });
+  await settle();
+  assert.equal(boardDoc.text, BOARD.replace('- [ ] one', '- [x] one'));
+  assert.equal(doc.text, '![[Project Board]]\n');
+  assert.equal(posted.filter(m => m.type === 'embedded' || m.type === 'update').length, 0);
+  await new Promise(r => setTimeout(r, 400));
+  assert.equal(boardDoc.saves, 1);
+  assert.equal(doc.saves, 0);
+});
+
+test('an outside change to the embedded board file updates the embed', async () => {
+  boardDoc.text = BOARD.replace('two', 'three');
+  posted.length = 0;
+  listeners.forEach(f => f({ document: boardDoc, contentChanges: [1] }));
+  await settle();
+  assert.deepEqual(posted.at(-1), { type: 'embedded', name: 'Project Board', text: boardDoc.text, board: true });
+  boardDoc = null;
+  vscode.workspace.textDocuments = [];
+});
+
+test('swim lanes are kept per board in the workspace state, never in the file', async () => {
+  open(BOARD, '\n');
+  receive({ type: 'ready' });
+  assert.equal(posted[0].swim, false);
+  receive({ type: 'swimState', on: true });
+  await settle();
+  open(BOARD, '\n');
+  receive({ type: 'ready' });
+  assert.equal(posted[0].swim, true);
+  assert.equal(doc.text, BOARD);
+  receive({ type: 'swimState', on: false });
+  await settle();
+  open(BOARD, '\n');
+  receive({ type: 'ready' });
+  assert.equal(posted[0].swim, false);
+});
+
+test('activate registers the 2.0 commands of every feature side by side', () => {
+  for (const id of ['gemd.openAt', 'gemd.linkMention', 'gemd.quickSearch', 'gemd.graph']) assert.equal(typeof cmds[id], 'function', id);
 });

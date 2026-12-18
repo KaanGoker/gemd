@@ -14,7 +14,7 @@ kanban-plugin: board
 ## Doing
 
 - [ ] Sketch the page layout #design @{2026-12-20}
-- [ ] Cache calls for 30 minutes, see [[Estimates]]
+- [ ] Cache calls for 30 minutes, see [[Estimates]] #backend
 
 
 ## Done
