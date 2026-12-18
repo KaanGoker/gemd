@@ -15,7 +15,7 @@ async function useHere() {
   const cfg = vscode.workspace.getConfiguration('workbench');
   await cfg.update(
     'editorAssociations',
-    withGemd(cfg.inspect('editorAssociations')?.workspaceValue, VIEW),
+    { ...withGemd(cfg.inspect('editorAssociations')?.workspaceValue, VIEW), '*.base': 'gemd.base' },
     vscode.ConfigurationTarget.Workspace,
   );
   const tab = vscode.window.tabGroups.activeTabGroup.activeTab;

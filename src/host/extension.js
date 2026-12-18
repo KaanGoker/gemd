@@ -17,6 +17,9 @@ const { copyMcpSetup, registerMcp } = require('./mcpServer.js');
 const { vaultIndex, watchIndex } = require('./vaultIndex.js');
 const { provider } = require('./editorProvider.js');
 const { updateLinks } = require('./renameLinks.js');
+const { BASE_VIEW, baseProvider } = require('./bases/editor.js');
+const { watchNotes: watchBaseNotes } = require('./bases/notes.js');
+const { configureRunner } = require('./bases/query.js');
 
 // The note watcher: the backlinks index follows file changes, embedded boards redraw when their file changes.
 function watchNotes(backlinks, navigation) {
@@ -50,7 +53,7 @@ function registerCommands(ctx) {
     command('gemd.linkMention', linkMention),
     command('gemd.openToday', openToday),
     command('gemd.insertTemplate', insertTemplate),
-    command('gemd.open', uri => openWith(uri, VIEW)),
+    command('gemd.open', uri => openWith(uri, /\.base$/i.test((uri || activeUri())?.path || '') ? BASE_VIEW : VIEW)),
     command('gemd.newNote', () => newNote(false)),
     command('gemd.newBoard', () => newNote(true)),
     command('gemd.home', () => showHome(ctx)),
@@ -69,9 +72,13 @@ function registerCommands(ctx) {
  * @returns {Promise<void>}
  */
 async function activate(ctx) {
+  configureRunner(vscode.Uri.joinPath(ctx.extensionUri, 'dist', 'basesWorker.js').fsPath);
   const backlinks = new Backlinks();
   const navigation = nav.register(ctx, { notes: backlinks, vaultIndex, rel, abs, activeUri, openAt });
   ctx.subscriptions.push(
+    vscode.window.registerCustomEditorProvider(BASE_VIEW, baseProvider(ctx), {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
     vscode.window.registerCustomEditorProvider(VIEW, provider(ctx), {
       webviewOptions: { retainContextWhenHidden: true },
     }),
@@ -82,6 +89,7 @@ async function activate(ctx) {
       if (isVault()) updateLinks(e.files);
     }),
     ...watchIndex(),
+    ...watchBaseNotes(),
     ...registerCommands(ctx),
     watchTabs(ctx, isVault),
   );

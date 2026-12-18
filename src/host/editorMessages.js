@@ -21,12 +21,14 @@ const { pasteImage } = require('./pasteImage.js');
  * @param {any} entry
  * @param {any} sync
  * @param {any} boards
+ * @param {any} bases
  * @returns {(m: any) => any}
  */
-function editorMessages(ctx, doc, panel, entry, sync, boards) {
+function editorMessages(ctx, doc, panel, entry, sync, boards, bases) {
   const key = doc.uri.toString();
   const post = m => panel.webview.postMessage(m);
   const handlers = {
+    ...bases.handlers,
     ready() {
       post({
         type: 'init',

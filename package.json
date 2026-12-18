@@ -2,7 +2,7 @@
   "name": "gemd-notes",
   "displayName": "Gemd: Obsidian Notes and Kanban for VS Code and Cursor",
   "description": "Edit your Obsidian vault in VS Code and Cursor: live preview, wikilinks, backlinks, callouts, math and Kanban boards.",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "publisher": "kaangoker",
   "author": {
     "name": "Kaan Goker"
@@ -68,6 +68,16 @@
         "selector": [
           {
             "filenamePattern": "*.md"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "gemd.base",
+        "displayName": "Gemd Base",
+        "selector": [
+          {
+            "filenamePattern": "*.base"
           }
         ],
         "priority": "option"
@@ -172,19 +182,19 @@
       "editor/title": [
         {
           "command": "gemd.open",
-          "when": "resourceExtname == .md && activeCustomEditorId != gemd.markdown",
+          "when": "(resourceExtname == .md && activeCustomEditorId != gemd.markdown) || (resourceExtname == .base && activeCustomEditorId != gemd.base)",
           "group": "navigation"
         },
         {
           "command": "gemd.openText",
-          "when": "activeCustomEditorId == gemd.markdown",
+          "when": "activeCustomEditorId == gemd.markdown || activeCustomEditorId == gemd.base",
           "group": "navigation"
         }
       ],
       "explorer/context": [
         {
           "command": "gemd.open",
-          "when": "resourceExtname == .md",
+          "when": "resourceExtname == .md || resourceExtname == .base",
           "group": "navigation"
         }
       ],
@@ -325,8 +335,8 @@
       },
       {
         "id": "gemd.whatsNew",
-        "title": "What's new in Gemd 2.0",
-        "description": "Everything new in 2.0 and 1.1, one step at a time, tried in a demo vault.",
+        "title": "What's new in Gemd 2.1",
+        "description": "Everything new in 2.1, 2.0 and 1.1, one step at a time, tried in a demo vault.",
         "steps": [
           {
             "id": "gemd.new.open",
@@ -334,6 +344,14 @@
             "description": "Gemd has a clearer store name, asks once per vault whether notes should open in Gemd, and adds Open in Gemd to the Explorer menu. Start the tour in the demo vault, a small sample vault copied fresh for you.\n[Open Demo Vault](command:gemd.openDemo)",
             "media": {
               "markdown": "media/walkthrough/new/01-open.md"
+            }
+          },
+          {
+            "id": "gemd.new.bases",
+            "title": "Bases: your notes as a table",
+            "description": "Open an Obsidian .base file as a table or cards, sort it, and edit a note's property right in a cell. A base code block works inside a note too.\n[Open Books.base](command:gemd.demoOpen?%5B%22Books.base%22%5D)\n[Open Reading List.md](command:gemd.demoOpen?%5B%22Reading%20List.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/18-bases.md"
             }
           },
           {
@@ -469,7 +487,7 @@
     ]
   },
   "scripts": {
-    "build": "mkdir -p media/katex/fonts && cp node_modules/katex/dist/katex.min.css media/katex/ && cp node_modules/katex/dist/fonts/*.woff2 media/katex/fonts/ && esbuild src/host/extension.js --bundle --platform=node --external:vscode --outfile=dist/extension.js && esbuild src/webview/main.js --bundle --format=iife --minify --outfile=dist/webview.js && esbuild src/webview/graph.js --bundle --format=iife --minify --outfile=dist/graph.js && esbuild src/mcp/cli.mjs --bundle --platform=node --define:GEMD_VERSION=\\\"$npm_package_version\\\" --outfile=dist/mcp.js",
+    "build": "mkdir -p media/katex/fonts && cp node_modules/katex/dist/katex.min.css media/katex/ && cp node_modules/katex/dist/fonts/*.woff2 media/katex/fonts/ && esbuild src/host/extension.js --bundle --platform=node --external:vscode --outfile=dist/extension.js && esbuild src/webview/main.js --bundle --format=iife --minify --outfile=dist/webview.js && esbuild src/webview/graph.js --bundle --format=iife --minify --outfile=dist/graph.js && esbuild src/webview/base.js --bundle --format=iife --minify --outfile=dist/base.js && esbuild src/host/bases/worker.js --bundle --platform=node --outfile=dist/basesWorker.js && esbuild src/mcp/cli.mjs --bundle --platform=node --define:GEMD_VERSION=\\\"$npm_package_version\\\" --outfile=dist/mcp.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p jsconfig.json",
     "test": "node --test test/*.test.mjs",
@@ -491,6 +509,7 @@
     "eslint": "^9.39.5",
     "fast-check": "^5.0.1",
     "globals": "^15.15.0",
+    "js-yaml": "^4.3.3",
     "katex": "^0.16.11",
     "typescript": "^5.9.3"
   },

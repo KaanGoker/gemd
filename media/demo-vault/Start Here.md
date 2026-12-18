@@ -12,7 +12,8 @@ The sample project is a tiny side project: [[Weather App]], a one-page app that 
 - [ ] Read the callouts and the table in [[Decisions]] and [[Research]].
 - [ ] See the math render in [[Estimates]].
 - [ ] Tick a task in [[Launch Checklist]], or put the cursor on any line and press `Ctrl+L`.
-- [ ] Type `[[` anywhere to get a list of every note.
+- [ ] Open [[Reading List]] for a table of notes drawn from their properties, and `Books.base` for the full version.
+- [ ] Type `[[` to get a list of every note.
 - [ ] Hover a heading to fold its section, or open the outline button.
 
 ## Keys

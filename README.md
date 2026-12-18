@@ -38,6 +38,7 @@ I used Obsidian for notes and VS Code for code. Gemd opens the same Markdown fil
 - **Approve agent edits.** Optional: each agent write asks you first, with a diff, in VS Code.
 - **Hidden text warning.** Invisible characters (zero width, bidi controls, Unicode tag text) show as red marks and in the Problems panel, so a note cannot hide an instruction that an AI agent reads and you do not. Scan the whole vault with "Gemd: Scan Vault for Hidden Text".
 - **Never breaks a file.** Every edit is a minimal text range; a corpus of tricky notes and boards and random property tests check in CI on Linux, Windows and macOS that the bytes outside an edit never change.
+- **Bases.** Open an Obsidian `.base` file as a table or cards, sort it, and edit a note's property right in a cell as a one-line change. A `base` code block works inside a note too.
 
 ![A Kanban board](docs/board.png)
 

@@ -17,6 +17,7 @@ import { startReview, setReviewView, reviewHooks, ownText } from './review.js';
 import { outlinePanel, setOutlineView } from './outline.js';
 import { revealLine, revealAnchor } from './reveal.js';
 import { setHiddenMarks } from './hiddenView.js';
+import { baseResult } from './bases/mount.js';
 
 let view = null,
   mode = null,
@@ -60,6 +61,8 @@ window.addEventListener('message', ({ data: m }) => {
       updateBoard(next);
       setReviewView(null, next);
     }
+  } else if (m.type === 'baseResult') {
+    baseResult(m);
   } else if (m.type === 'hiddenText') {
     setHiddenMarks(view, !!m.on);
   } else if (m.type === 'font') {

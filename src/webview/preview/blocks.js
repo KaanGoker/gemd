@@ -7,6 +7,7 @@ import { Decoration, EditorView } from '@codemirror/view';
 import { Table } from './table.js';
 import { NoteEmbed } from './noteEmbed.js';
 import { MathWidget } from './math.js';
+import { BaseBlock, baseSource } from './baseEmbed.js';
 import { StateField } from '@codemirror/state';
 
 // Block widgets (tables, `$$` math, note embeds) must come from state, not from a view plugin.
@@ -18,6 +19,13 @@ function blocks(state) {
   const outside = (from, to) => reading(state) || !sel.some(r => r.to >= from && r.from <= to);
   syntaxTree(state).iterate({
     enter: n => {
+      if (n.name === 'FencedCode') {
+        const src = baseSource(doc, n.from, n.to),
+          from = doc.lineAt(n.from).from,
+          to = doc.lineAt(n.to).to;
+        if (src !== null && outside(from, to))
+          out.push(Decoration.replace({ widget: new BaseBlock(src, from), block: true }).range(from, to));
+      }
       if (CODE.has(n.name)) {
         code.push([n.from, n.to]);
         return false;

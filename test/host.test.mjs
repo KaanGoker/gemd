@@ -183,7 +183,7 @@ test('New note numbers Untitled like Obsidian and never overwrites', async () =>
   assert.equal(opened.at(-1)[1].path, '/v/Untitled 2.md');
 });
 
-test('vault prompt: Yes writes *.md into workspace settings only, asks once, Never is remembered', async () => {
+test('vault prompt: Yes writes *.md and *.base into workspace settings only, asks once, Never is remembered', async () => {
   vscode.ConfigurationTarget = { Global: 1, Workspace: 2 };
   const writes = [], shown = [];
   let user = {}, ws = { '*.csv': 'csv.editor' };
@@ -205,7 +205,7 @@ test('vault prompt: Yes writes *.md into workspace settings only, asks once, Nev
   const ctx = { subscriptions: { push() {} }, extensionUri: 'ext', workspaceState: memento(), globalState: memento() };
 
   await run(ctx);
-  assert.deepEqual(writes, [['editorAssociations', { '*.csv': 'csv.editor', '*.md': 'gemd.markdown' }, 2]]);
+  assert.deepEqual(writes, [['editorAssociations', { '*.csv': 'csv.editor', '*.md': 'gemd.markdown', '*.base': 'gemd.base' }, 2]]);
   assert.deepEqual(user, {});
   const [cmd, u, view] = opened.at(-1);
   assert.deepEqual([cmd, u.path, view], ['vscode.openWith', '/v/Home.md', 'gemd.markdown']);

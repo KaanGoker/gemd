@@ -57,7 +57,11 @@ async function needDemo(ctx) {
 async function demoOpen(ctx, file) {
   const root = await needDemo(ctx);
   if (root && typeof file === 'string')
-    await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.joinPath(root, ...file.split('/')), VIEW);
+    await vscode.commands.executeCommand(
+      'vscode.openWith',
+      vscode.Uri.joinPath(root, ...file.split('/')),
+      file.endsWith('.base') ? 'gemd.base' : VIEW,
+    );
 }
 
 // Stand in for an agent: with Weather App.md and the board open in Gemd, change both files on disk.

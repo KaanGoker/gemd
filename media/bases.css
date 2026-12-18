@@ -1,0 +1,56 @@
+/* Bases: tables and cards of notes, on a .base page and inside a note. Colors come from the VS Code theme. */
+body.base-page #root { height: auto; padding: 28px 36px 60px; font: var(--size)/1.5 var(--sans); box-sizing: border-box; }
+.bs-host { font: calc(var(--size) * 0.92)/1.45 var(--sans); color: var(--text); }
+.bs-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.bs-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); flex: 1; }
+.bs-tab { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; padding: 5px 12px; cursor: pointer; margin-bottom: -1px; }
+.bs-tab:hover { color: var(--text); }
+.bs-tab.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.bs-notes { margin: 0 0 8px; padding: 4px 10px; font-size: 0.88em; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; }
+.bs-notes summary { cursor: pointer; }
+.bs-notes div { padding: 2px 0 2px 12px; font-family: var(--mono); font-size: 0.92em; }
+.bs-error { padding: 10px 12px; border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100); border-radius: 6px; color: var(--vscode-errorForeground, #f48771); }
+.bs-count { color: var(--muted); font-size: 0.85em; padding: 8px 2px 0; }
+
+.bs-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.bs-table { border-collapse: collapse; width: 100%; }
+.bs-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 7px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; cursor: pointer; user-select: none; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.bs-table th:hover { color: var(--text); }
+.bs-arrow { display: inline-flex; vertical-align: middle; margin-left: 4px; color: var(--accent); }
+.bs-arrow svg { width: 13px; height: 13px; }
+.bs-table td { padding: 6px 12px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); vertical-align: top; }
+.bs-table tbody tr:not(.bs-group) { cursor: pointer; }
+.bs-table tbody tr:not(.bs-group):hover td { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.bs-table tr:last-child td { border-bottom: 0; }
+.bs-table td.bs-edit { cursor: text; min-width: 4em; }
+.bs-table td.bs-edit:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+.bs-group { cursor: pointer; }
+.bs-group td, div.bs-group { display: table-cell; padding: 6px 10px; font-size: 0.95em; background: color-mix(in srgb, var(--text) 6%, transparent); }
+div.bs-group { display: flex; align-items: center; gap: 8px; border-radius: 6px; margin: 10px 0 6px; }
+.bs-group td { display: table-cell; }
+.bs-group svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; color: var(--muted); }
+div.bs-group svg { margin-right: 0; }
+.bs-group small { margin-left: 8px; color: var(--muted); }
+
+.bs-link { color: var(--accent); cursor: pointer; text-decoration: none; }
+.bs-link:hover { text-decoration: underline; }
+.bs-name { font-weight: 600; }
+.bs-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bs-tag { display: inline-block; padding: 0 8px; margin: 1px 3px 1px 0; border-radius: 10px; font-size: 0.88em; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.bs-list { display: inline-flex; flex-wrap: wrap; gap: 2px 6px; }
+.bs-unsupported { color: var(--muted); font-style: italic; font-family: var(--mono); font-size: 0.88em; }
+.bs-input { width: 100%; box-sizing: border-box; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--accent); border-radius: 4px; padding: 2px 6px; outline: none; }
+
+.bs-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--bs-card, 200px), 1fr)); gap: 12px; }
+.bs-card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: pointer; background: color-mix(in srgb, var(--text) 3%, transparent); }
+.bs-card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.bs-cover { width: 100%; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
+.bs-cover img { width: 100%; height: 100%; display: block; }
+.bs-card-body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 2px; }
+.bs-prop { display: flex; gap: 8px; font-size: 0.9em; }
+.bs-prop-k { color: var(--muted); flex: none; min-width: 5em; }
+.bs-prop-v { min-width: 0; overflow-wrap: anywhere; }
+
+.cm-base-block { position: relative; border-left-color: var(--accent); cursor: default; }
+.cm-base-block .bs-edit-block { position: absolute; top: 4px; right: 6px; z-index: 2; opacity: 0; font: inherit; font-size: 0.78em; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); background: var(--bg); cursor: pointer; }
+.cm-base-block:hover .bs-edit-block { opacity: 1; }

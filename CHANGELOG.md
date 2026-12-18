@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0
+
+- Bases: a `.base` file opens as a table or as cards, built live from the properties of your notes. Open it with Open in Gemd (Explorer menu or editor title); Open Notes with Gemd now also covers `*.base`.
+- Filters (`and`, `or`, `not`, `file.hasTag`, `file.inFolder`, comparisons), formulas, display names, several views as tabs, sort, limit and group by, as the Obsidian Bases syntax defines them. Notes can be queried by file name, path, folder, tags, times, links and any front matter property.
+- Click a column header to sort the view (only the view; the `.base` file is never rewritten). Click a property cell to edit it: Gemd changes that one front matter line in the note, byte for byte, and nothing else. Checkbox properties toggle in place.
+- A `base` code block inside a note draws the same table or cards in live preview and reading view.
+- Bases run in a worker thread with a time limit and size limits, so a `.base` file from an untrusted vault cannot freeze VS Code. Unknown functions are shown as unsupported, never as an error. Card covers come only from images in the vault; remote images are never loaded.
+- The "What's new" tour is now "What's new in Gemd 2.1", with a Bases step and a Books demo (Books.base, five book notes, Reading List.md).
+
 ## 2.0.1
 
 - Code reorganized into host, webview, core and mcp folders; type checking and lint in CI. No change in behavior.
