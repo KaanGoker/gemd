@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- Tasks view: hovering a task shows an Add a subtask button next to the date button, and every named section shows an Add a task button next to its name, so neither needs the menu.
+
 ## 1.1.2
 
 - Tasks view: Sort by in a box's menu is now a view setting of that box: My order (the file order), Date: soonest first, Date: latest first, or Title A to Z. A check marks the current choice. The file is never changed.

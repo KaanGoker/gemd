@@ -239,6 +239,11 @@ button.fold:hover, button.more:hover { color: var(--text); background: color-mix
 /* the date and menu buttons float over the task's right edge on hover, so they take no width from the text */
 .card.task > .more { position: absolute; top: 6px; right: 4px; margin: 0; background: color-mix(in srgb, var(--text) 8%, var(--bg)); }
 .card.task > .more.pick { right: 30px; }
+/* Add a subtask shows on hover only, left of the date button; at rest a task shows just its circle and text */
+.card.task > .more.subadd { right: 56px; }
+.tlist .gsec .more.secadd { opacity: 0.6; }
+.tlist .gsec .more.secadd:hover { opacity: 1; }
+.tlist .gsec .more.secadd + .more { margin-left: 0; }
 .tlist .gsec { display: flex; align-items: center; gap: 4px; margin: 14px 0 4px -4px; font-size: 1.1em; font-weight: 600; color: var(--text); }
 .tlist .gsec small { color: var(--muted); font-weight: 400; font-size: 0.8em; margin-left: 4px; }
 .tlist .gsec .more { margin-left: auto; font-weight: 400; }

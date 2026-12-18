@@ -549,7 +549,10 @@ function taskEl(card, lane, s, drag, sorted = false) {
   node.oncontextmenu = e => cardMenu(e, lane, card, s, extra);
   const more = iconBtn('dots', 'Card menu (or right-click)', 'more');
   more.onclick = e => cardMenu(e, lane, card, s, extra);
-  node.append(circle(card), body, date, more);
+  // One click to a subtask on hover, next to the date button, instead of the long way through the menu.
+  const subBtn = card.checked ? [] : [iconBtn('plus', 'Add a subtask', 'more subadd')];
+  if (subBtn[0]) subBtn[0].onclick = addSub;
+  node.append(circle(card), body, ...subBtn, date, more);
   return node;
 }
 
@@ -726,7 +729,16 @@ function sectionEl(lane, label, lanes, s, drag, n, sortItems = null) {
   const more = iconBtn('dots', 'List menu', 'more');
   more.onclick = e => { e.stopPropagation(); laneMenu(e, lane, li, [], sortItems); };
   sec.oncontextmenu = e => { e.preventDefault(); laneMenu(e, lane, li, [], sortItems); };
-  sec.append(more);
+  // Add a task straight into this section, next to its name; the box's own Add a task stays at the top.
+  const plus = iconBtn('plus', `Add a task to ${label}`, 'more secadd');
+  plus.onclick = e => {
+    e.stopPropagation();
+    if (closed) { shut.delete(lane.title); saveTasksState(); }
+    const spot = el('div');
+    sec.after(spot);
+    inputIn(spot, '', `Title (goes to ${label}), Enter to add, Esc to cancel`, v => { startOffer(v); edit(K.addCard(text, lane, v, true)); }, 1);
+  };
+  sec.append(plus, more);
   sec.draggable = true;
   sec.ondragstart = e => { e.stopPropagation(); drag.v = { lane, li }; e.dataTransfer.effectAllowed = 'move'; sec.classList.add('dragging'); };
   sec.ondragend = () => { sec.classList.remove('dragging'); drag.v = null; clearTaskDrop(); };
