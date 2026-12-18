@@ -4,6 +4,8 @@
 
 Your Obsidian vault in Visual Studio Code. Write notes, follow links and move Kanban cards in one program instead of two.
 
+![An agent adds a card and moves another from the terminal; the board in Gemd updates right away](docs/agent-demo.gif)
+
 ![A note with callouts, a table and math](docs/note.png)
 
 I used Obsidian for notes and VS Code for code. Gemd opens the same Markdown files inside VS Code with an Obsidian-style live preview. It never converts or rewrites your vault, so Obsidian and Gemd can open the same files side by side.
@@ -30,7 +32,7 @@ I used Obsidian for notes and VS Code for code. Gemd opens the same Markdown fil
 ## Getting started
 
 1. Install Gemd and open your vault folder in VS Code.
-2. Open a note with **Open in Gemd** in the editor title bar, or make Gemd the default for Markdown:
+2. In a vault, Gemd asks once whether notes should open in Gemd. **Yes** sets this for the workspace only. In other folders, run **Gemd: Open Notes in This Folder with Gemd**, and for a single note use **Open in Gemd** in the editor title bar or the Explorer menu. To set it by hand:
 
    ```json
    "workbench.editorAssociations": { "*.md": "gemd.markdown" }

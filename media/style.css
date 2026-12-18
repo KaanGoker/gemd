@@ -47,7 +47,11 @@ html, body { height: 100%; margin: 0; padding: 0; background: var(--bg); color: 
 .cm-wikilink { text-decoration: none; }
 .cm-link:hover, .cm-wikilink:hover { text-decoration: underline; }
 .cm-tag { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-radius: 10px; padding: 0 6px; font-size: 0.9em; }
-.cm-bullet { color: var(--muted); padding-right: 2px; }
+.cm-bullet { display: inline-block; width: 1.1em; height: 1em; vertical-align: -0.12em; position: relative; }
+.cm-bullet::before { content: ''; position: absolute; left: 0.25em; top: 0.33em; width: 0.36em; height: 0.36em; box-sizing: border-box; background: var(--muted, currentColor); border-radius: 50%; }
+.cm-b1::before { background: none; border: 1.5px solid var(--muted, currentColor); }
+.cm-b2::before { border-radius: 1px; }
+.cm-indent { letter-spacing: 1em; tab-size: 4; }
 .cm-check { margin: 0 6px 0 0; vertical-align: -2px; cursor: pointer; }
 .cm-fm { font-family: var(--mono); font-size: 0.82em; color: var(--muted); }
 .cm-hr { border-bottom: 1px solid var(--line); line-height: 0.6; }
@@ -294,3 +298,6 @@ button.fold:hover, button.more:hover { color: var(--text); background: color-mix
 .cm-note-embed .ne-h { font-weight: 700; margin: 0.4em 0 0.2em; }
 .cm-note-embed .ne-h1 { font-size: 1.5em; } .cm-note-embed .ne-h2 { font-size: 1.3em; } .cm-note-embed .ne-h3 { font-size: 1.15em; }
 .cm-note-embed .ne-li { margin: 0.1em 0; }
+
+.offer { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.offer .chip { margin-top: 0; }

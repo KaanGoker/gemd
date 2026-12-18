@@ -162,3 +162,43 @@ test('New note numbers Untitled like Obsidian and never overwrites', async () =>
   assert.deepEqual(written, ['/v/Untitled 2.md']);
   assert.equal(opened.at(-1)[1].path, '/v/Untitled 2.md');
 });
+
+test('vault prompt: Yes writes *.md into workspace settings only, asks once, Never is remembered', async () => {
+  vscode.ConfigurationTarget = { Global: 1, Workspace: 2 };
+  const writes = [], shown = [];
+  let user = {}, ws = { '*.csv': 'csv.editor' };
+  vscode.workspace.getConfiguration = () => ({
+    get: (k, d) => k === 'editorAssociations' ? { ...user, ...ws } : d,
+    inspect: () => ({ globalValue: user, workspaceValue: ws }),
+    update: async (k, v, target) => { writes.push([k, v, target]); if (target === 2) ws = v; else user = v; },
+  });
+  vscode.window.showInformationMessage = async (m, _o, ...items) => { shown.push(m); return answer ?? items[0]; };
+  vscode.window.tabGroups.all = [{ tabs: [{}] }];
+  const textTab = { input: { uri: uri('/v/Home.md') } };
+  const closed = [];
+  vscode.window.tabGroups.activeTabGroup = { activeTab: textTab };
+  vscode.window.tabGroups.close = async t => { closed.push(t); return true; };
+  vscode.workspace.workspaceFolders = [{ uri: uri('/v') }];
+  files = [uri('/v/.obsidian')];
+  opened.length = 0;
+  const run = async (ctx, a) => { answer = a; ext.activate(ctx); await settle(); answer = undefined; };
+  const ctx = { subscriptions: { push() {} }, extensionUri: 'ext', workspaceState: memento(), globalState: memento() };
+
+  await run(ctx);
+  assert.deepEqual(writes, [['editorAssociations', { '*.csv': 'csv.editor', '*.md': 'gemd.markdown' }, 2]]);
+  assert.deepEqual(user, {});
+  const [cmd, u, view] = opened.at(-1);
+  assert.deepEqual([cmd, u.path, view], ['vscode.openWith', '/v/Home.md', 'gemd.markdown']);
+  assert.deepEqual(closed, [textTab]); // the text tab is replaced, not left beside the Gemd tab
+
+  ws = {};
+  await run(ctx);
+  assert.equal(shown.length, 1); // same workspace: asked already
+
+  const other = { ...ctx, workspaceState: memento() };
+  await run(other, 'Never');
+  assert.equal(shown.length, 2);
+  await run({ ...other, workspaceState: memento() });
+  assert.equal(shown.length, 2); // Never holds in every workspace
+  assert.equal(writes.length, 1);
+});

@@ -394,6 +394,29 @@ function circle(card) {
   return b;
 }
 
+// After "Add a task": Today, Tomorrow and Pick date sit under the new task for 5 seconds. Untouched, the task keeps
+// no date; a choice sets it. `offer` survives re-renders until it is chosen or the time is up.
+let offer = null;
+const startOffer = title => {
+  clearTimeout(offer?.timer);
+  const o = offer = { title: title.replace(/\s*\n\s*/g, ' ').trim() };
+  o.timer = setTimeout(() => { if (offer === o) { offer = null; root.querySelector('.offer')?.remove(); } }, 5000);
+};
+const endOffer = () => { clearTimeout(offer?.timer); offer = null; root.querySelector('.offer')?.remove(); };
+function offerEl(card, lane) {
+  const bar = el('div', 'offer');
+  const plus = n => { const d = new Date(today() + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  for (const [name, d] of [['Today', today()], ['Tomorrow', plus(1)]]) {
+    const b = el('button', 'chip', name);
+    b.onclick = () => { endOffer(); setWhen(card, lane, d, ''); };
+    bar.append(b);
+  }
+  const other = el('button', 'chip', 'Pick date');
+  other.onclick = () => { endOffer(); datePicker(other, card, lane); };
+  bar.append(other);
+  return bar;
+}
+
 // Google-style date box (tasks view only): a month grid, a time field, Remove, Cancel and Done.
 let pickEl = null;
 const closePick = () => { pickEl?.remove(); pickEl = null; };
@@ -497,6 +520,7 @@ function taskEl(card, lane, s, drag) {
     chip.onclick = () => datePicker(chip, card, lane);
     body.append(chip);
   }
+  if (offer && !due && !card.checked && K.withoutDate(card.text) === offer.title) body.append(offerEl(card, lane));
   const date = iconBtn('date', due ? 'Change date' : 'Add date', 'more pick');
   date.onclick = () => datePicker(date, card, lane);
   const addSub = () => {
@@ -560,7 +584,7 @@ function taskList(top, li, lanes, s, drag) {
   };
   const add = el('button', 'add');
   add.innerHTML = icon('addTask') + '<span>Add a task</span>';
-  add.onclick = () => inputIn(add, '', into === top ? 'Title, Enter to add, Esc to cancel' : `Title (goes to ${into.title}), Enter to add`, v => edit(K.addCard(text, into, v, true)), 1);
+  add.onclick = () => inputIn(add, '', into === top ? 'Title, Enter to add, Esc to cancel' : `Title (goes to ${into.title}), Enter to add`, v => { startOffer(v); edit(K.addCard(text, into, v, true)); }, 1);
   box.append(head, add);
   // A section folded with its arrow shows only its name and open count; its own sublists hide with it.
   const inShut = l => !!l.parent && l.parent !== top && (shut.has(l.parent.title) || inShut(l.parent));

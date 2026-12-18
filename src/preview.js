@@ -155,9 +155,15 @@ function build(v) {
         }
         case 'ListMark': {
           const task = node.node.parent.getChild('Task');
-          if (on) return;
-          if (task) add(node.from, Math.min(node.to + 1, task.from), hide);
-          else if (/^[-*+]$/.test(doc.sliceString(node.from, node.to))) add(node.from, node.to, Decoration.replace({ widget: new Text('•', 'cm-bullet') }));
+          // Obsidian: "- " turns into a bullet as soon as the space is typed, also on the line being edited.
+          const bullet = !task && /^[-*+] $/.test(doc.sliceString(node.from, node.to + 1));
+          // Nested lists: the leading spaces get wider and the mark changes per level (filled, hollow, square).
+          let depth = 0;
+          for (let p = node.node.parent; p; p = p.parent) if (p.name === 'BulletList' || p.name === 'OrderedList') depth++;
+          const l = doc.lineAt(node.from);
+          if (node.from > l.from && /^\s+$/.test(doc.sliceString(l.from, node.from))) add(l.from, node.from, Decoration.mark({ class: 'cm-indent' }));
+          if (bullet) add(node.from, node.to, Decoration.replace({ widget: new Text('', 'cm-bullet cm-b' + ((depth - 1) % 3)) }));
+          else if (task && !on) add(node.from, Math.min(node.to + 1, task.from), hide);
           return;
         }
         case 'TaskMarker': {

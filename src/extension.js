@@ -1,6 +1,7 @@
 const vscode = require('vscode');
 const path = require('path');
 const { splitLink, section, renameLinks } = require('./links.mjs');
+const { withGemd, shouldAsk } = require('./onboard.mjs');
 
 const VIEW = 'gemd.markdown';
 const EXCLUDE = '**/node_modules/**';
@@ -318,6 +319,29 @@ class Backlinks {
 
 let isVault = false;
 
+// `*.md` opens in Gemd in this workspace only (never user settings), then the open note switches over.
+async function useHere() {
+  if (!vscode.workspace.workspaceFolders?.length) return vscode.window.showInformationMessage('Open a folder first.');
+  const cfg = vscode.workspace.getConfiguration('workbench');
+  await cfg.update('editorAssociations', withGemd(cfg.inspect('editorAssociations')?.workspaceValue, VIEW), vscode.ConfigurationTarget.Workspace);
+  const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  const input = tab?.input;
+  if (!input?.uri || input.viewType || !/\.md$/i.test(input.uri.path)) return;
+  await vscode.commands.executeCommand('vscode.openWith', input.uri, VIEW);
+  // openWith adds a Gemd tab next to the text tab; the text tab goes unless it has unsaved edits.
+  if (!tab.isDirty) await vscode.window.tabGroups.close(tab);
+}
+
+const YES = 'Yes, in this workspace';
+async function askOnce(ctx) {
+  const assoc = vscode.workspace.getConfiguration('workbench').get('editorAssociations');
+  if (!shouldAsk({ vault: isVault, assoc, never: ctx.globalState.get('gemd.neverAsk'), asked: ctx.workspaceState.get('gemd.asked') })) return;
+  await ctx.workspaceState.update('gemd.asked', true);
+  const pick = await vscode.window.showInformationMessage('Open notes in this vault with Gemd?', {}, YES, 'Not now', 'Never');
+  if (pick === YES) await useHere();
+  else if (pick === 'Never') await ctx.globalState.update('gemd.neverAsk', true);
+}
+
 async function activate(ctx) {
   const backlinks = new Backlinks();
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.md');
@@ -336,6 +360,7 @@ async function activate(ctx) {
     vscode.commands.registerCommand('gemd.newBoard', () => newNote(true)),
     vscode.commands.registerCommand('gemd.home', () => showHome(ctx)),
     vscode.commands.registerCommand('gemd.goToFolder', goToFolder),
+    vscode.commands.registerCommand('gemd.useHere', useHere),
     // A note or board just opened from the page replaces it, like an Obsidian tab.
     vscode.window.tabGroups.onDidChangeTabs(e => {
       if (!isVault) return;
@@ -351,6 +376,7 @@ async function activate(ctx) {
   try { if (root) { await vscode.workspace.fs.stat(vscode.Uri.joinPath(root, '.obsidian')); isVault = true; } } catch { /* not a vault */ }
   vscode.commands.executeCommand('setContext', 'gemd.isVault', isVault);
   if (isVault && tabCount() === 0) showHome(ctx);
+  askOnce(ctx).catch(err => vscode.window.showWarningMessage(`Gemd: ${err.message}`));
 }
 
 module.exports = { activate };

@@ -1,8 +1,8 @@
 {
   "name": "gemd-notes",
-  "displayName": "Gemd",
-  "description": "Open your Obsidian vault in Visual Studio Code: live preview, wikilinks, backlinks, callouts, math and Kanban boards.",
-  "version": "1.0.7",
+  "displayName": "Gemd: Obsidian Notes and Kanban for VS Code and Cursor",
+  "description": "Edit your Obsidian vault in VS Code and Cursor: live preview, wikilinks, backlinks, callouts, math and Kanban boards.",
+  "version": "1.0.8",
   "publisher": "kaangoker",
   "author": {
     "name": "Kaan Goker"
@@ -27,15 +27,34 @@
   ],
   "keywords": [
     "obsidian",
-    "markdown",
+    "obsidian vault",
+    "obsidian kanban",
     "kanban",
+    "markdown",
+    "live preview",
     "wikilinks",
     "backlinks",
-    "notes",
-    "pkm",
-    "live preview",
     "callouts",
-    "katex"
+    "notes",
+    "second brain",
+    "zettelkasten",
+    "pkm",
+    "knowledge base",
+    "markdown editor",
+    "wysiwyg",
+    "cursor",
+    "claude code",
+    "ai agent",
+    "tasks",
+    "todo",
+    "katex",
+    "math",
+    "daily notes",
+    "outline",
+    "vault",
+    "note taking",
+    "kanban board",
+    "markdown preview"
   ],
   "engines": {
     "vscode": "^1.90.0"
@@ -88,6 +107,10 @@
       {
         "command": "gemd.goToFolder",
         "title": "Gemd: Go to Folder"
+      },
+      {
+        "command": "gemd.useHere",
+        "title": "Gemd: Open Notes in This Folder with Gemd"
       }
     ],
     "menus": {
@@ -100,6 +123,13 @@
         {
           "command": "gemd.openText",
           "when": "activeCustomEditorId == gemd.markdown",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "gemd.open",
+          "when": "resourceExtname == .md",
           "group": "navigation"
         }
       ]
@@ -159,7 +189,49 @@
           "description": "Text size in px for notes; boards and the toolbar scale with it."
         }
       }
-    }
+    },
+    "walkthroughs": [
+      {
+        "id": "gemd.start",
+        "title": "Get started with Gemd",
+        "description": "Open your Obsidian vault, its notes and its Kanban boards in VS Code.",
+        "steps": [
+          {
+            "id": "gemd.openVault",
+            "title": "Open your vault",
+            "description": "Open the folder of your Obsidian vault, the one that holds the .obsidian folder. Any folder of Markdown notes works too.\n[Open Folder](command:vscode.openFolder)",
+            "media": {
+              "markdown": "media/walkthrough/vault.md"
+            },
+            "completionEvents": [
+              "onContext:workspaceFolderCount > 0"
+            ]
+          },
+          {
+            "id": "gemd.openNotes",
+            "title": "Open notes with Gemd",
+            "description": "Make Gemd the editor for .md files in this folder. Only this workspace changes; other folders keep the text editor.\n[Open Notes with Gemd](command:gemd.useHere)",
+            "media": {
+              "markdown": "media/walkthrough/notes.md"
+            },
+            "completionEvents": [
+              "onCommand:gemd.useHere"
+            ]
+          },
+          {
+            "id": "gemd.openBoard",
+            "title": "Open a Kanban board",
+            "description": "A file made by the Obsidian Kanban plugin opens as a board. No board yet? Make one.\n[New Board](command:gemd.newBoard)",
+            "media": {
+              "markdown": "media/walkthrough/board.md"
+            },
+            "completionEvents": [
+              "onCommand:gemd.newBoard"
+            ]
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "build": "mkdir -p media/katex/fonts && cp node_modules/katex/dist/katex.min.css media/katex/ && cp node_modules/katex/dist/fonts/*.woff2 media/katex/fonts/ && esbuild src/extension.js --bundle --platform=node --external:vscode --outfile=dist/extension.js && esbuild src/webview.js --bundle --format=iife --minify --outfile=dist/webview.js",

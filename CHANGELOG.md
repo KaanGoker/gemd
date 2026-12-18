@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.8
+
+- Typing `- ` turns the dash into a bullet right away, also on the line being edited.
+- Nested lists indent wider, and the bullet changes per level: filled dot, hollow dot, square.
+- In a vault, Gemd asks once whether notes should open in Gemd. Yes sets it for this workspace only; Never stops the question everywhere.
+- New command Gemd: Open Notes in This Folder with Gemd does the same in any folder, also without `.obsidian`.
+- Open in Gemd is also in the Explorer menu of `.md` files.
+- A Get started walkthrough: open a vault, open notes with Gemd, open a Kanban board.
+- Tasks view: after Add a task, Today, Tomorrow and Pick date appear under the new task for 5 seconds. Pick one to set the date; leave it and the task keeps no date.
+
 ## 1.0.7
 
 - Tasks view (eye menu, View as tasks): a board shown as Google Tasks style lists. Each top list is one box with its sublists as sections. Circles complete a task, and completed tasks fold under Completed. The lists panel on the right shows or hides each list and folds to a thin strip.
