@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bucketOf, groupByDate, plusDays, GROUPS } from '../src/dategroups.mjs';
+import { bucketOf, groupByDate, plusDays, GROUPS } from '../src/core/dategroups.mjs';
 
 test('bucketOf puts a date in today, tomorrow or after; overdue counts as today', () => {
   const now = '2026-12-18';

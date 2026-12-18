@@ -5,9 +5,13 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, existsSync
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ToolError } from '../src/mcp-tools.mjs';
-import { configure } from '../src/mcp-commit.mjs';
-import { createNote, appendToNote, replaceSection, insertAfterLine, replaceText, renameNote, getProperties, setProperty, listTasks, setCardDate, addSubtask, appendToDailyNote, EDIT_TOOLS, Doc } from '../src/mcp-edit.mjs';
+import { ToolError } from '../src/mcp/files.mjs';
+import { configure } from '../src/mcp/commit.mjs';
+import { createNote, appendToNote, replaceSection, insertAfterLine, replaceText, renameNote } from '../src/mcp/noteEdits.mjs';
+import { getProperties, setProperty } from '../src/mcp/properties.mjs';
+import { listTasks, setCardDate, addSubtask, appendToDailyNote } from '../src/mcp/taskEdits.mjs';
+import { EDIT_TOOLS } from '../src/mcp/editTools.mjs';
+import { Doc } from '../src/mcp/doc.mjs';
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'vault');
 const BOARD = 'Boards/Project Board.md';
@@ -258,7 +262,7 @@ test('errors are ToolErrors an agent can read', () => {
 });
 
 // ---- approval mode ----
-import { setTool, commit, proposal, changedRange, approvalsDir, pending, decide, CommitError } from '../src/mcp-commit.mjs';
+import { setTool, commit, proposal, changedRange, approvalsDir, pending, decide, CommitError } from '../src/mcp/commit.mjs';
 
 function approving(v, onPoll, extra = {}) {
   const base = mkdtempSync(join(tmpdir(), 'gemd-appr-'));

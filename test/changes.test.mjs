@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diff, kind, revertHunk, carry, changedCards } from '../src/changes.mjs';
-import { apply, parse } from '../src/kanban.mjs';
+import { diff, kind, revertHunk, carry, changedCards } from '../src/core/changes.mjs';
+import { apply, parse } from '../src/core/kanban.mjs';
 
 const revert = (cur, h) => apply(cur, [revertHunk(cur, h)]);
 const cost = hs => hs.reduce((n, h) => n + h.oldLines.length + h.newLines.length, 0);

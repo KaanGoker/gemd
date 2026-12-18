@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wrap, link } from '../src/format.mjs';
+import { wrap, link } from '../src/core/format.mjs';
 
 const run = (t, r) => { let s = t; for (const c of [...r.changes].sort((a, b) => b.from - a.from)) s = s.slice(0, c.from) + c.insert + s.slice(c.to ?? c.from); return [s, s.slice(r.from, r.to)]; };
 

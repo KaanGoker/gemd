@@ -18,8 +18,8 @@ const resolveName = Module._resolveFilename;
 Module._resolveFilename = function (req, ...rest) { return req === 'vscode' ? 'vscode' : resolveName.call(this, req, ...rest); };
 Module._cache.vscode = { id: 'vscode', filename: 'vscode', loaded: true, exports: vscode };
 const require = createRequire(import.meta.url);
-const host = require('../src/approveHost.js');
-const { approvalsDir, proposal } = await import('../src/mcp-commit.mjs');
+const host = require('../src/host/approvals.js');
+const { approvalsDir, proposal } = await import('../src/mcp/commit.mjs');
 const { writeFileSync, mkdirSync } = await import('node:fs');
 
 const base = mkdtempSync(join(tmpdir(), 'gemd-appr-host-'));

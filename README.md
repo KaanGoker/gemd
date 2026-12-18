@@ -65,30 +65,50 @@ I used Obsidian for notes and VS Code for code. Gemd opens the same Markdown fil
 
 - **The file is the only state.** Every edit, from a typed letter to a card moved across the board, goes to VS Code as a change to a few lines. Nothing re-serializes the file, so front matter, spacing and line endings stay as Obsidian wrote them. The tests move every card of a real board out and back and check the file is identical byte for byte.
 - **Outside changes win.** When Obsidian, Syncthing or git changes a file, the view updates. A board edit that is open at that moment is moved onto the new text, or dropped with a warning if both touched the same lines.
-- **Small.** About 5,800 lines of plain JavaScript on CodeMirror 6, bundled with esbuild. No framework.
+- **Small modules, split by side.** About 10,000 lines of plain JavaScript on CodeMirror 6, bundled with esbuild, no framework. The code is sorted by where it runs: `host` in the extension host, `webview` in the webview, `core` for pure logic both sides share (tested without VS Code), `mcp` for the agent server. Entry files only wire modules together; every other file has one job and a header that says which.
+- **Checked.** `npm run typecheck` runs the TypeScript checker over the JavaScript (JSDoc types, no build step) and `npm run lint` runs ESLint; both run in CI before the tests.
 
 ## Project structure
 
 ```
 gemd/
 ├── src/
-│   ├── extension.js   VS Code side: custom editor, links, backlinks, commands
-│   ├── webview.js     webview entry: note or board, messages from VS Code
-│   ├── preview.js     the note editor: live preview, tables, KaTeX math
-│   ├── board.js       the Kanban board, its menus, toolbar and swim lanes
-│   ├── swim.mjs       swim lanes by tag: rows, retag, drops
-│   ├── embed.mjs      a board embedded in a note (view in embedboard.js)
-│   ├── navigate.mjs   backlink context, unlinked mentions, vault search, graph data
-│   ├── navHost.js     Search Vault and the graph panel (canvas in graphview.js, forces in graphsim.mjs)
-│   ├── reveal.js      scroll a note to a line or a board to a card
-│   ├── shared.js      note text, inline Markdown, links
-│   ├── kanban.mjs     Obsidian Kanban parsing and line-level edits
-│   ├── links.mjs      headings, sections and fenced code in a note
-│   ├── vault.mjs      Obsidian link resolution, new notes, daily notes, templates
-│   ├── hidden.mjs     hidden character scanner (marks in hiddenView.js, Problems in hiddenHost.js)
-│   ├── changes.mjs    outside changes as hunks (marks and list in review.js)
-│   ├── mcp*.mjs       the MCP server, bundled as dist/mcp.js (writes in mcp-edit.mjs, approval in mcp-commit.mjs)
-│   └── approveHost.js approval mode: the Approve, Reject and diff in VS Code
+│   ├── host/            runs in the extension host (CommonJS)
+│   │   ├── extension.js     activate: registers and wires the parts
+│   │   ├── editorProvider.js, editorMessages.js, noteSync.js, embeddedBoards.js, viewState.js
+│   │   │                    the custom editor: one webview per note, edits in and out, embedded boards, saved view state
+│   │   ├── workspace.js, vaultIndex.js, panels.js, openLinks.js
+│   │   │                    vault paths and settings, the file index, open notes, opening links
+│   │   ├── backlinks.js     Backlinks view, unlinked mentions, Link it
+│   │   ├── navigation.js    Search Vault and the graph panel
+│   │   ├── noteCommands.js, pasteImage.js, renameLinks.js, goToFolder.js, home.js
+│   │   │                    new notes, daily note, templates, pasted images, link updates on rename, folder jump, New tab page
+│   │   ├── onboarding.js, mcpServer.js, approvals.js, hidden.js, demo.js
+│   │   │                    the one-time offer, MCP registration, approval mode, hidden-text Problems, What's New
+│   ├── webview/         runs in the webview (ES modules)
+│   │   ├── main.js          boots: note or board, messages from VS Code
+│   │   ├── preview/         the note editor: decorations, markdown nodes, Obsidian syntax, tables, KaTeX math,
+│   │   │                    note and board embeds, widgets, folding, completion, host sync
+│   │   ├── board/           the Kanban views: board, tasks, swim lanes, table; menus, drag and drop, date picker, state
+│   │   ├── review.js, outline.js, hiddenView.js, reveal.js, shared.js
+│   │   └── graph.js         the graph canvas (separate bundle)
+│   ├── core/            pure logic shared by both sides, covered by test/
+│   │   ├── kanban.mjs       the door to kanbanModel.mjs (parse), kanbanCards.mjs and kanbanLanes.mjs (line-level edits)
+│   │   ├── vault.mjs, dates.mjs, links.mjs, headings.mjs, format.mjs
+│   │   │                    Obsidian link resolution, date formats, headings and sections, formatting keys
+│   │   ├── navigate.mjs, search.mjs, graph.mjs, graphsim.mjs
+│   │   │                    link spans and mentions, vault search, link graph, force simulation
+│   │   ├── swim.mjs, dategroups.mjs, tasksort.mjs, embed.mjs
+│   │   │                    swim lane rows, date groups, task sort, board embeds
+│   │   └── hidden.mjs, changes.mjs, onboard.mjs, demo.mjs
+│   │                        hidden characters, outside changes as hunks, the editor association, the demo vault
+│   ├── mcp/             the MCP server, bundled as dist/mcp.js
+│   │   ├── cli.mjs, server.mjs, setup.mjs      entry, JSON-RPC, setup text
+│   │   ├── tools.mjs, editTools.mjs            the tool list
+│   │   ├── files.mjs, notes.mjs, boards.mjs    vault files, note tools, board tools
+│   │   ├── doc.mjs, noteEdits.mjs, properties.mjs, taskEdits.mjs   byte-safe edits
+│   │   └── commit.mjs       the one place that writes, with approval mode
+│   └── types.d.ts       shared types for the JSDoc
 ├── media/             styles and icon
 ├── test/              node:test suites, the byte-safety corpus and property tests
 └── docs/              screenshots
@@ -99,8 +119,10 @@ gemd/
 ```bash
 npm install
 npm test                      # GEMD_BOARD=path/to/board.md adds the lossless test on a real board
+npm run lint                  # ESLint
+npm run typecheck             # TypeScript over the JSDoc types
 npm run package               # builds gemd-<version>.vsix
-code --install-extension gemd-1.0.0.vsix
+code --install-extension gemd-notes-2.0.1.vsix
 ```
 
 ## License

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findHidden, scanHidden, wrapHidden, hiddenMessage, hasHidden } from '../src/hidden.mjs';
+import { findHidden, scanHidden, wrapHidden, hiddenMessage, hasHidden } from '../src/core/hidden.mjs';
 
 const c = (...cps) => String.fromCodePoint(...cps);
 const tags = s => [...s].map(ch => c(0xE0000 + ch.codePointAt(0))).join('');

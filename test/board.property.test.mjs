@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fc from 'fast-check';
-import * as K from '../src/kanban.mjs';
+import * as K from '../src/core/kanban.mjs';
 
 const RUNS = Number(process.env.GEMD_RUNS) || 300;
 

@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 // Optional: a real Obsidian Kanban file for the lossless tests, e.g. GEMD_BOARD=~/vault/To\ Do.md npm test
 const REAL = process.env.GEMD_BOARD;
 const skipReal = !REAL || !existsSync(REAL);
-import { isKanban, parse, moveCard, toggle, apply, addCard, settings, setSetting, cardSource, editCard, deleteCard, duplicateCard, archiveCards, addLane, renameLane, deleteLane, moveLane, sortLane, archiveLane, blockId, foldSplice, rebase, setDate, linkCard, tagsOf, insertCard, diffRange, subtreeSize, moveFlags, checkedInTree, dueLabel, withoutDate, timeOf, dayOf, setWhen, addSub } from '../src/kanban.mjs';
+import { isKanban, parse, moveCard, toggle, apply, addCard, settings, setSetting, cardSource, editCard, deleteCard, duplicateCard, archiveCards, addLane, renameLane, deleteLane, moveLane, sortLane, archiveLane, blockId, foldSplice, rebase, setDate, linkCard, tagsOf, insertCard, diffRange, subtreeSize, moveFlags, checkedInTree, dueLabel, withoutDate, timeOf, dayOf, setWhen, addSub } from '../src/core/kanban.mjs';
 
 const sample = '---\n\nkanban-plugin: board\n\n---\n\n## A\n\n- [ ] one #x\n\t- [ ] sub\n- [x] two\n\n\n## B\n\n\n\n## C\n\n- [ ] three\n- plain note\n\n%% kanban:settings\n```\n{"complete-lists":["C"]}\n```\n%%';
 
@@ -204,7 +204,7 @@ test('review fixes: broken settings untouched, sort keeps loose text, fold flags
 test('card metadata: one tag definition, dates, links from cards, insert at a line start', () => {
   assert.deepEqual(tagsOf('fix #bug and #1 and a#b #tr/ist'), ['#bug', '#tr/ist']);
   const t = '---\nkanban-plugin: board\n---\n\n## A\n\n- [ ] call Alan @{2026-10-01} #job\n\t- [ ] sub\n- [ ] plain\n';
-  let c = parse(t)[0].cards[0];
+  const c = parse(t)[0].cards[0];
   assert.equal(parse(apply(t, setDate(t, c, '2026-11-05')))[0].cards[0].text, 'call Alan @{2026-11-05} #job');
   assert.equal(parse(apply(t, setDate(t, parse(t)[0].cards[1], '2026-11-05')))[0].cards[1].text, 'plain @{2026-11-05}');
   const link = linkCard(t, c);
@@ -221,7 +221,7 @@ test('card metadata: one tag definition, dates, links from cards, insert at a li
 const nested = '---\n\nkanban-plugin: board\n\n---\n\n## Week\n\n- [ ] own\n\n### Mon\n\n- [ ] a\n\n### Tue\n\n- [x] b\n\n## Next\n\n- [ ] c\n\n# Group\n\n## Inside\n\n- [ ] d\n\n***\n\n## Archive\n\n- [x] old\n\n%% kanban:settings\n```\n{}\n```\n%%';
 
 test('heading levels nest lanes; own cards stop at the first sublane', async () => {
-  const { subtreeSize } = await import('../src/kanban.mjs');
+  const { subtreeSize } = await import('../src/core/kanban.mjs');
   const lanes = parse(nested), board = lanes.filter(l => !l.archive);
   assert.deepEqual(lanes.map(l => [l.title, l.level, l.parent?.title ?? null]), [
     ['Week', 2, null], ['Mon', 3, 'Week'], ['Tue', 3, 'Week'], ['Next', 2, null], ['Group', 1, null], ['Inside', 2, 'Group'], ['Archive', 2, null]]);

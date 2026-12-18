@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VaultIndex, makeLink } from '../src/vault.mjs';
-import { linkSpans, snippet, mentions, linkItEdit, searchEntries, rank, buildGraph, localGraph, withoutOrphans } from '../src/navigate.mjs';
+import { VaultIndex, makeLink } from '../src/core/vault.mjs';
+import { linkSpans, snippet, mentions, linkItEdit } from '../src/core/navigate.mjs';
+import { searchEntries, rank } from '../src/core/search.mjs';
+import { buildGraph, localGraph, withoutOrphans } from '../src/core/graph.mjs';
 
 test('linkSpans: whole span of wikilinks, embeds and Markdown links', () => {
   const l = 'See [[Plan|the plan]] and ![[img.png]] and [x](Other.md) and [web](https://a.b).';
@@ -168,4 +170,14 @@ test('localGraph: neighbors up to depth, both directions', () => {
   assert.deepEqual(ids(2, 'Nope.md'), []);
   const l = localGraph(g, 'B.md', 1);
   assert.ok(l.edges.every(e => l.nodes[e[0]] && l.nodes[e[1]]));
+});
+
+test('localGraph: only the links between the notes shown are counted, not the vault total', () => {
+  const g = buildGraph(FILES, ix2());
+  assert.equal(g.edges.length, 5);
+  const l = localGraph(g, 'E.md', 2);
+  assert.deepEqual([l.nodes.length, l.edges.length], [2, 1]);
+  const d = localGraph(g, 'D.md', 1);
+  assert.deepEqual([d.nodes.length, d.edges.length], [2, 1]);
+  assert.deepEqual([withoutOrphans(l).nodes.length, withoutOrphans(l).edges.length], [2, 1]);
 });

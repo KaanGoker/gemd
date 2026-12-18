@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitLink, findAnchor, section, renameLinks } from '../src/links.mjs';
+import { splitLink, findAnchor, section, renameLinks } from '../src/core/links.mjs';
 
 const note = '---\ntags: x\n---\n# Top\n\nintro\n\n## Plan **A**\n\nstep ^s1\n\n```\n## not a heading\n```\n\n### Sub\n\nmore\n\n## Next\n\nend';
 

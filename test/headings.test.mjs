@@ -1,7 +1,7 @@
 // The note outline: which lines are headings, and how they nest.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { headings, outlineTree } from '../src/headings.mjs';
+import { headings, outlineTree } from '../src/core/headings.mjs';
 
 test('finds ATX headings with their level, text and line', () => {
   const md = '# Project\n\nintro\n## Steps (rough)\ntext\n### Deep ##\n#nottag\n####### seven';

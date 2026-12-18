@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Sim } from '../src/graphsim.mjs';
+import { Sim } from '../src/core/graphsim.mjs';
 
 const ring = n => ({ nodes: Array.from({ length: n }, (_, i) => ({ id: i })), edges: Array.from({ length: n }, (_, i) => [i, (i + 1) % n]) });
 

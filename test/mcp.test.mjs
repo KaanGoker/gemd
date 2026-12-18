@@ -7,10 +7,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { buildSync } from 'esbuild';
-import { ALL_TOOLS as TOOLS } from '../src/mcp-edit.mjs';
-import { searchNotes, readNote, backlinks, listBoards, readBoard, addCard, moveCard, setCardDone, ToolError } from '../src/mcp-tools.mjs';
-import { createServer, MODERN } from '../src/mcp.mjs';
-import { mcpSetup, setupDoc } from '../src/mcp-setup.mjs';
+import { ALL_TOOLS as TOOLS } from '../src/mcp/editTools.mjs';
+import { searchNotes, readNote, backlinks } from '../src/mcp/notes.mjs';
+import { listBoards, readBoard, addCard, moveCard, setCardDone } from '../src/mcp/boards.mjs';
+import { ToolError } from '../src/mcp/files.mjs';
+import { createServer, MODERN } from '../src/mcp/server.mjs';
+import { mcpSetup, setupDoc } from '../src/mcp/setup.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE = join(HERE, 'fixtures', 'vault');
@@ -314,7 +316,7 @@ test('copy setup: a folder name never runs as a shell command', () => {
 
 test('stdio smoke test: node dist/mcp.js <vault> answers initialize, tools/list and tools/call add_card', async () => {
   const root = join(HERE, '..');
-  buildSync({ entryPoints: [join(root, 'src', 'mcp-cli.mjs')], bundle: true, platform: 'node', outfile: join(root, 'dist', 'mcp.js'), define: { GEMD_VERSION: '"test"' }, logLevel: 'silent' });
+  buildSync({ entryPoints: [join(root, 'src', 'mcp', 'cli.mjs')], bundle: true, platform: 'node', outfile: join(root, 'dist', 'mcp.js'), define: { GEMD_VERSION: '"test"' }, logLevel: 'silent' });
   const v = vault();
   const before = read(v, BOARD);
   const child = spawn(process.execPath, [join(root, 'dist', 'mcp.js'), v], { stdio: ['pipe', 'pipe', 'pipe'] });

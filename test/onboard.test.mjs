@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hasMd, withGemd, shouldAsk } from '../src/onboard.mjs';
+import { hasMd, withGemd, shouldAsk } from '../src/core/onboard.mjs';
 
 test('withGemd points *.md at Gemd and keeps the other associations', () => {
   assert.deepEqual(withGemd(undefined, 'gemd.markdown'), { '*.md': 'gemd.markdown' });

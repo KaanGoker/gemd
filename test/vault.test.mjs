@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inVault, VaultIndex, resolve, linkPath, makeLink, relink, linkTargets, newNoteFolders, noteFromLink, formatDate, fillTemplate, dailyNote } from '../src/vault.mjs';
+import { inVault, VaultIndex, resolve, linkPath, makeLink, relink, linkTargets, newNoteFolders, noteFromLink } from '../src/core/vault.mjs';
+import { formatDate, fillTemplate, dailyNote } from '../src/core/dates.mjs';
 
 const ix = new VaultIndex([
   'Weather App.md', 'Projects/Weather App.md', 'Projects/Plan.md', 'Archive/Old/Plan.md', 'Plan.md',

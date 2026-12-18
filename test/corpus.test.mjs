@@ -3,10 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import * as K from '../src/kanban.mjs';
-import { wrap, link } from '../src/format.mjs';
-import { renameLinks, findAnchor, section } from '../src/links.mjs';
-import { headings } from '../src/headings.mjs';
+import * as K from '../src/core/kanban.mjs';
+import { wrap, link } from '../src/core/format.mjs';
+import { renameLinks, findAnchor, section } from '../src/core/links.mjs';
+import { headings } from '../src/core/headings.mjs';
 
 const dir = new URL('./corpus/', import.meta.url);
 const files = readdirSync(dir).filter(f => f.endsWith('.md') && f !== 'README.md').sort()
@@ -23,8 +23,6 @@ test('corpus is LF only and has both notes and boards', () => {
 
 const fmEnd = t => (/^---\n[\s\S]*?\n---(?:\n|$)/.exec(t) || [''])[0].length;
 const settingsStart = t => { const i = t.indexOf('\n%% kanban:settings'); return i === -1 ? t.length : i + 1; };
-const lineStart = (t, p) => t.lastIndexOf('\n', p - 1) + 1;
-const lineEnd = (t, p) => { const i = t.indexOf('\n', p); return i === -1 ? t.length : i; };
 const block = (t, c) => { const b = t.slice(c.start, c.end); return b.endsWith('\n') ? b : b + '\n'; };
 const cards = t => K.parse(t).flatMap(l => l.cards);
 
@@ -80,7 +78,7 @@ for (const { name, text } of boards) {
       assert.equal(ins.from, ins.to, msg);
       assert.equal(ins.insert, block(text, card), msg);
       let t = K.apply(text, ch);
-      let l = K.parse(t);
+      const l = K.parse(t);
       assert.equal(l.length, lanes.length, msg);
       const moved = l[ti].cards.at(-1);
       assert.equal(block(t, moved), block(text, card), msg);
@@ -97,7 +95,7 @@ for (const { name, text } of boards) {
       const ch = K.moveCard(text, lane.cards[ci], lane, lane.cards[bi]);
       guarded(text, ch, msg);
       let t = K.apply(text, ch);
-      let l = K.parse(t);
+      const l = K.parse(t);
       assert.deepEqual(l[li].cards.map(c => c.text).sort(), lane.cards.map(c => c.text).sort(), msg);
       const at = bi < ci ? bi : bi - 1;
       t = K.apply(t, K.moveCard(t, l[li].cards[at], l[li], l[li].cards[ci + (bi < ci ? 1 : 0)] ?? null));

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { parse, apply, moveCard } from '../src/kanban.mjs';
-import { firstTag, swimGrid, retag, swimDrop } from '../src/swim.mjs';
+import { parse, apply, moveCard } from '../src/core/kanban.mjs';
+import { firstTag, swimGrid, retag, swimDrop } from '../src/core/swim.mjs';
 
 const board = '---\n\nkanban-plugin: board\n\n---\n\n## Backlog\n\n- [ ] Add a city #feature\n- [ ] Dark mode #design #ui\n- [ ] Write the README @{2026-12-22}\n\n\n## Doing\n\n- [ ] Sketch the page #design @{2026-12-20}\n- [ ] Cache calls, see [[Estimates#Part]] ^abc123\n- plain #feature note\n\n## Done\n\n- [x] Compare data #Feature\n\n%% kanban:settings\n```\n{"kanban-plugin":"board"}\n```\n%%';
 const lanes = () => parse(board);

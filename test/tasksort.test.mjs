@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SORTS, sortTasks } from '../src/tasksort.mjs';
+import { SORTS, sortTasks } from '../src/core/tasksort.mjs';
 
 const items = [
   { id: 'a', due: '2026-12-21', title: 'Desk lamp' },

@@ -2,7 +2,7 @@
   "name": "gemd-notes",
   "displayName": "Gemd: Obsidian Notes and Kanban for VS Code and Cursor",
   "description": "Edit your Obsidian vault in VS Code and Cursor: live preview, wikilinks, backlinks, callouts, math and Kanban boards.",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "publisher": "kaangoker",
   "author": {
     "name": "Kaan Goker"
@@ -469,7 +469,9 @@
     ]
   },
   "scripts": {
-    "build": "mkdir -p media/katex/fonts && cp node_modules/katex/dist/katex.min.css media/katex/ && cp node_modules/katex/dist/fonts/*.woff2 media/katex/fonts/ && esbuild src/extension.js --bundle --platform=node --external:vscode --outfile=dist/extension.js && esbuild src/webview.js --bundle --format=iife --minify --outfile=dist/webview.js && esbuild src/graphview.js --bundle --format=iife --minify --outfile=dist/graph.js && esbuild src/mcp-cli.mjs --bundle --platform=node --define:GEMD_VERSION=\\\"$npm_package_version\\\" --outfile=dist/mcp.js",
+    "build": "mkdir -p media/katex/fonts && cp node_modules/katex/dist/katex.min.css media/katex/ && cp node_modules/katex/dist/fonts/*.woff2 media/katex/fonts/ && esbuild src/host/extension.js --bundle --platform=node --external:vscode --outfile=dist/extension.js && esbuild src/webview/main.js --bundle --format=iife --minify --outfile=dist/webview.js && esbuild src/webview/graph.js --bundle --format=iife --minify --outfile=dist/graph.js && esbuild src/mcp/cli.mjs --bundle --platform=node --define:GEMD_VERSION=\\\"$npm_package_version\\\" --outfile=dist/mcp.js",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p jsconfig.json",
     "test": "node --test test/*.test.mjs",
     "package": "npm run build && vsce package --no-dependencies"
   },
@@ -481,10 +483,16 @@
     "@codemirror/search": "^6.7.2",
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.36.0",
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.8",
+    "@types/vscode": "1.90.0",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.25.0",
+    "eslint": "^9.39.5",
     "fast-check": "^5.0.1",
-    "katex": "^0.16.11"
+    "globals": "^15.15.0",
+    "katex": "^0.16.11",
+    "typescript": "^5.9.3"
   },
   "activationEvents": [
     "workspaceContains:.obsidian"

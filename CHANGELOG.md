@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1
+
+- Code reorganized into host, webview, core and mcp folders; type checking and lint in CI. No change in behavior.
+- Graph view: a test now pins that the Local graph counter counts only the links between the notes shown.
+
 ## 2.0.0
 
 - Boards inside notes: a Kanban board embedded with `![[Board]]` is a live board in live preview and reading view. Tick cards, add a card and drag cards between lists; every edit goes to the board file as a minimal change and the note never changes. Outside changes to the board file show up in the embed, and the header opens the board.

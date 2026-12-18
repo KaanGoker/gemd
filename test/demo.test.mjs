@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillDates, hiddenNote, agentEdit, shouldShowNews, DEMO_MARK } from '../src/demo.mjs';
-import { findHidden } from '../src/hidden.mjs';
-import { parse, dayOf, isKanban } from '../src/kanban.mjs';
+import { fillDates, hiddenNote, agentEdit, shouldShowNews, DEMO_MARK } from '../src/core/demo.mjs';
+import { findHidden } from '../src/core/hidden.mjs';
+import { parse, dayOf, isKanban } from '../src/core/kanban.mjs';
 
 const now = new Date(2026, 11, 30, 9, 0);
 

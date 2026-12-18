@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, apply, toggle, addCard, moveCard, isKanban } from '../src/kanban.mjs';
-import { toEdits, boardTarget, embedLanes } from '../src/embed.mjs';
+import { parse, apply, toggle, addCard, moveCard, isKanban } from '../src/core/kanban.mjs';
+import { toEdits, boardTarget, embedLanes } from '../src/core/embed.mjs';
 
 const board = '---\n\nkanban-plugin: board\n\n---\n\n## To do\n\n- [ ] one\n- [ ] two\n\n## Doing\n\n- [ ] three\n\n***\n\n## Archive\n\n- [x] old\n\n%% kanban:settings\n```\n{"kanban-plugin":"board","complete-lists":["Done"]}\n```\n%%';
 

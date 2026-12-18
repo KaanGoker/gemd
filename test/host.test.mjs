@@ -48,7 +48,7 @@ const resolveName = Module._resolveFilename;
 Module._resolveFilename = function (req, ...rest) { return req === 'vscode' ? 'vscode' : resolveName.call(this, req, ...rest); };
 Module._cache.vscode = { id: 'vscode', filename: 'vscode', loaded: true, exports: vscode };
 const require = createRequire(import.meta.url);
-const ext = require('../src/extension.js');
+const ext = require('../src/host/extension.js');
 
 const subs = [];
 let provider;
