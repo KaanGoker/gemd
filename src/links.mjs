@@ -22,9 +22,60 @@ export function codeLines(lines) {
   });
 }
 
+// Which lines hold no headings: fenced code, `$$` math blocks, `<!-- -->` and `%%` comment blocks.
+// A line is hidden when it starts inside such a block or opens one at its start.
+const CLOSE = { '$$': '$$', '%%': '%%', '<!--': '-->' };
+function scan(s, open) {
+  s = s.replace(/`[^`]*`/g, '');
+  for (;;) {
+    if (open) { const k = s.indexOf(CLOSE[open]); if (k < 0) return open; s = s.slice(k + CLOSE[open].length); open = null; continue; }
+    const m = /\$\$|%%|<!--/.exec(s);
+    if (!m) return null;
+    open = m[0];
+    s = s.slice(m.index + m[0].length);
+  }
+}
+export function hiddenLines(lines) {
+  let fence = null, block = null;
+  return lines.map(l => {
+    if (block) { block = scan(l, block); return true; }
+    const f = /^\s*(`{3,}|~{3,})(.*)$/.exec(l);
+    if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim()) fence = null; return true; }
+    if (f) { fence = f[1]; return true; }
+    block = scan(l, null);
+    return /^\s*(\$\$|%%|<!--)/.test(l);
+  });
+}
+
+// Inline code spans as [from, to) offsets: a run of backticks closed by the next run of the same length,
+// within one paragraph. An escaped or unclosed run is no span.
+export function codeSpans(s) {
+  const out = [], runs = [...s.matchAll(/`+/g)];
+  for (let i = 0; i < runs.length; i++) {
+    const a = runs[i];
+    if (s[a.index - 1] === '\\') continue;
+    for (let j = i + 1; j < runs.length; j++) {
+      if (runs[j][0].length !== a[0].length) continue;
+      if (!/\n[ \t]*\n/.test(s.slice(a.index, runs[j].index))) { out.push([a.index, runs[j].index + runs[j][0].length]); i = j; }
+      break;
+    }
+  }
+  return out;
+}
+const inSpans = (spans, at) => spans.some(([a, b]) => a <= at && at < b);
+
+// Whether an offset of `text` is code: in a fenced block or an inline code span.
+export function codeAt(text) {
+  const lines = text.split('\n'), code = codeLines(lines), starts = [];
+  lines.reduce((at, l) => (starts.push(at), at + l.length + 1), 0);
+  const spans = codeSpans(lines.map((l, i) => code[i] ? ' '.repeat(l.length) : l).join('\n'));
+  const line = at => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= at) lo = m; else hi = m - 1; } return lo; };
+  return at => code[line(at)] || inSpans(spans, at);
+}
+
 // 0-based line of `Heading` (the last part of `A#B` nests) or `^block` in a note, or -1.
 export function findAnchor(text, sub) {
-  const lines = text.split('\n'), code = codeLines(lines);
+  const lines = text.split('\n'), code = hiddenLines(lines);
   const want = sub.startsWith('^') ? sub : plain(sub.split('#').filter(Boolean).at(-1) || '');
   return lines.findIndex((l, i) => {
     if (code[i]) return false;
@@ -45,7 +96,7 @@ export function section(text, sub) {
   const at = findAnchor(lines.join('\n'), sub);
   if (at < 0) return null;
   if (sub.startsWith('^')) return lines[at].replace(/\s*\^[\w-]+\s*$/, '');
-  const level = HEAD.exec(lines[at])[1].length, code = codeLines(lines);
+  const level = HEAD.exec(lines[at])[1].length, code = hiddenLines(lines);
   let end = at + 1;
   for (; end < lines.length; end++) {
     const h = !code[end] && HEAD.exec(lines[end]);
@@ -64,9 +115,14 @@ export function renameLinks(text, oldName, newName, note = true) {
   const pairs = [[oldName, newName]];
   if (encodeURI(oldName) !== oldName) pairs.push([encodeURI(oldName), encodeURI(newName)]);
   const mds = pairs.map(([o, nw]) => [new RegExp(`(\\]\\((?:[^)\\s]*/)?)${reEsc(o + ext)}(?=[)#])`, 'gi'), nw]);
+  // Inline code holds no links either; renames never add or remove backticks, so spans are found again after each pass.
   const rename = s => {
-    let out = s.replace(wiki, (_, open, dir, ext) => { n++; return open + dir + newName + (ext || ''); });
-    for (const [md, nw] of mds) out = out.replace(md, (_, head) => { n++; return head + nw + ext; });
+    let spans = codeSpans(s);
+    let out = s.replace(wiki, (all, open, dir, ext, at) => { if (inSpans(spans, at)) return all; n++; return open + dir + newName + (ext || ''); });
+    for (const [md, nw] of mds) {
+      spans = codeSpans(out);
+      out = out.replace(md, (all, head, at) => { if (inSpans(spans, at)) return all; n++; return head + nw + ext; });
+    }
     return out;
   };
   // Fenced code holds no links: runs of lines outside it are rewritten, code lines stay as they are.

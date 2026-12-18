@@ -146,7 +146,8 @@ test('settings rewrite keeps the rest, prepend and sort', () => {
 test('real board: archive lane is separate, every lane moved to the end and back is lossless', { skip: skipReal }, () => {
   const real = readFileSync(REAL, 'utf8');
   const board = parse(real).filter(l => !l.archive);
-  assert.equal(parse(real).filter(l => l.archive).map(l => l.title).join(), 'Archive');
+  // Only a board with a `***` line has an archive lane; a plain `## Archive` list is an ordinary lane.
+  if (/^\*\*\*$/m.test(real)) assert.equal(parse(real).filter(l => l.archive).map(l => l.title).join(), 'Archive');
   // Each top-level lane moves with its sublanes, so the block's head lands `n` lanes from the end.
   for (let i = 0; i < board.length; i++) {
     const n = subtreeSize(board, i);
@@ -300,4 +301,35 @@ test('tasks view: due label and title without the date', () => {
   assert.equal(apply(u, addSub(u, parse(u)[0].cards[0], 'Two')), '## A\n- [ ] Call\n    - [ ] One\n    - [ ] Two\n');
   const v = '## A\n- [ ] Last';
   assert.equal(apply(v, addSub(v, parse(v)[0].cards[0], 'Sub')), '## A\n- [ ] Last\n\t- [ ] Sub\n');
+});
+
+test('toggle flips only the checkbox byte; an upper case [X] unchecks and comes back as [x], like Obsidian', () => {
+  const t = '- [X] done  \n';
+  const once = apply(t, toggle(t, 3));
+  assert.equal(once, '- [ ] done  \n');
+  assert.equal(apply(once, toggle(once, 3)), '- [x] done  \n');
+});
+
+test('a date set and cleared gives the card line back, trailing blanks included', () => {
+  const t = '---\nkanban-plugin: board\n---\n\n## A\n\n- [ ] task  \n- [ ] tab\t\n- [ ] mid @{2026-01-02} end\n';
+  for (const i of [0, 1]) {
+    const c = parse(t)[0].cards[i];
+    const s = apply(t, setDate(t, c, '2027-03-04'));
+    assert.equal(apply(s, setWhen(s, parse(s)[0].cards[i], '')), t, c.text);
+    const w = apply(t, setWhen(t, c, '2027-03-04', '9:30'));
+    assert.equal(apply(w, setWhen(w, parse(w)[0].cards[i], '')), t, c.text);
+  }
+  const s = apply(t, setWhen(t, parse(t)[0].cards[2], ''));
+  assert.ok(s.includes('- [ ] mid end\n'));
+});
+
+test('a card moved away and back keeps the blank line after it on its side', () => {
+  const t = '---\nkanban-plugin: board\n---\n\n## A\n\n- [ ] a\n- [ ] c\n\n- [ ] b\n\n## B\n\n- [ ] first\n\n- [ ] next\n\n## C\n\n';
+  for (const [li, ci] of [[0, 1], [1, 0], [0, 0]]) {
+    const lanes = parse(t), card = lanes[li].cards[ci];
+    let s = apply(t, moveCard(t, card, lanes[2], null));
+    const l = parse(s);
+    s = apply(s, moveCard(s, l[2].cards.at(-1), l[li], l[li].cards[ci] ?? null));
+    assert.equal(s, t, card.text);
+  }
 });

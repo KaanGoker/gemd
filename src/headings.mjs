@@ -1,14 +1,14 @@
-// The note outline: ATX headings outside front matter and fenced code, nested by level.
+// The note outline: ATX headings outside front matter, fenced code, math blocks and comments, nested by level.
+import { hiddenLines } from './links.mjs';
 
 export function headings(text) {
   const lines = text.split('\n'), out = [];
-  let n = 0, fence = null;
+  let n = 0;
   if (lines[0] === '---') { n = lines.indexOf('---', 1) + 1; if (!n) n = 0; }
+  const hidden = hiddenLines(lines.slice(n)), first = n;
   for (; n < lines.length; n++) {
-    const l = lines[n], f = /^\s{0,3}(`{3,}|~{3,})/.exec(l);
-    if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length) fence = null; continue; }
-    if (f) { fence = f[1]; continue; }
-    const h = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(l);
+    if (hidden[n - first]) continue;
+    const l = lines[n], h = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(l);
     if (h && h[2]) out.push({ level: h[1].length, text: h[2], line: n + 1 });
   }
   return out;

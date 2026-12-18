@@ -2,7 +2,7 @@
 // link resolution, the text of new links, where new notes go, daily notes and templates.
 // Resolution and link text follow Obsidian's own MetadataCache (getLinkpathDest, fileToLinktext, generateMarkdownLink).
 
-import { codeLines } from './links.mjs';
+import { codeAt } from './links.mjs';
 
 const base = p => p.slice(p.lastIndexOf('/') + 1);
 const dir = p => { const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); };
@@ -137,10 +137,8 @@ export function linkTargets(text) {
 export function relink(text, srcOld, srcNew, before, after, moved, { format = 'shortest' } = {}) {
   let out = '', last = 0;
   const edits = [];
-  // No rename inside fenced code: line start offsets of the code lines.
-  const lines = text.split('\n'), code = codeLines(lines), starts = [];
-  lines.reduce((at, l) => (starts.push(at), at + l.length + 1), 0);
-  const inCode = at => { let lo = 0, hi = starts.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= at) lo = m; else hi = m - 1; } return code[lo]; };
+  // No rename inside fenced code or inline code spans.
+  const inCode = codeAt(text);
   for (const l of linkTargets(text)) {
     if (l.from < last || !l.path || inCode(l.from)) continue;
     const was = resolve(before, l.path, srcOld);

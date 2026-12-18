@@ -135,8 +135,15 @@ function block(text, card) {
 
 // Move a card before `beforeCard`, or to the end of `lane` when beforeCard is null.
 // `complete`: the target lane is in the board's `complete-lists`, so the card gets ticked on the way in.
+// Blank lines right above `beforeCard` belong to the card above them (or, past the first one, to the lane heading),
+// so the card goes in before them: a card moved away and back keeps a blank line below it on its side.
 export function moveCard(text, card, lane, beforeCard, complete = false) {
-  const at = beforeCard ? beforeCard.start : lane.insertAt;
+  let at = beforeCard ? beforeCard.start : lane.insertAt;
+  const i = beforeCard ? lane.cards.findIndex(c => c.start === beforeCard.start) : -1;
+  if (i >= 0) {
+    const above = i > 0 ? lane.cards[i - 1].end : lane.headEnd + (text[lane.headEnd] === '\n' ? 1 : 0);
+    if (above < at && /^\n+$/.test(text.slice(above, at))) at = above;
+  }
   if (at >= card.start && at <= card.end) return [];
   let b = block(text, card);
   if (complete) b = b.replace(/^- \[ \]/, '- [x]');
@@ -189,8 +196,9 @@ export function setDate(text, card, date) {
 }
 
 // Tasks view: the card's `@{date}` and `@@{time}` at the end of its first line; an empty date clears both.
+// Each goes with the one blank Gemd writes before it, so a date set and cleared gives the line back byte for byte.
 export function setWhen(text, card, date, time = '') {
-  const line = text.slice(card.start, card.lineEnd).replace(/\s*@@?\{[^}]*\}/g, '');
+  const line = text.slice(card.start, card.lineEnd).replace(/[ \t]?@@?\{[^}]*\}/g, '');
   return [{ from: card.start, to: card.lineEnd, insert: line + (date ? ` @{${date}}` + (time ? ` @@{${time}}` : '') : '') }];
 }
 

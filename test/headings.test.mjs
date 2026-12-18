@@ -22,3 +22,8 @@ test('nests headings by level, jumps included', () => {
   const shape = n => n.map(h => [h.text, shape(h.children)]);
   assert.deepEqual(shape(tree), [['A', [['A1', []], ['A2', []]]], ['B', [['B1', []]]]]);
 });
+
+test('skips math blocks and comments', () => {
+  const md = '# A\n$$\n## math\n$$\n<!--\n## html\n-->\n%%\n## comment\n%%\n## B\n$$ x\n# also math $$\n<!-- one line -->\n## C\ntext %% open\n## hidden\nclose %%\n## D';
+  assert.deepEqual(headings(md).map(h => h.text), ['A', 'B', 'C', 'D']);
+});

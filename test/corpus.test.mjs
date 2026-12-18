@@ -123,8 +123,8 @@ for (const { name, text } of boards) {
         const t = K.apply(text, ch);
         assert.equal(t.slice(t.length - (text.length - c.lineEnd)), text.slice(c.lineEnd), msg);
       }
-      // A card without a date: set one, clear it, the line is back (trailing blanks before the date go with it).
-      if (!/@@?\{/.test(c.text) && !/\s$/.test(c.text)) {
+      // A card without a date: set one, clear it, the line is back, trailing blanks included.
+      if (!/@@?\{/.test(c.text)) {
         const t = K.apply(text, K.setDate(text, c, '2027-03-04'));
         const back = K.apply(t, K.setWhen(t, cards(t).find(x => x.start === c.start), ''));
         assert.equal(back, text, msg);

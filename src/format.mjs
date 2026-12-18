@@ -1,12 +1,21 @@
 // Obsidian's formatting hotkeys as pure text edits: each returns { changes, from, to } for the new selection.
 
 // Bold, italic, comment and the like: wrap the selection in `mark`, or unwrap it when the mark is already there.
+// Stars nest like Obsidian: `*` inside `**bold**` gives `***bold***`, and `**` inside `*italic*` the same.
 export function wrap(text, from, to, mark) {
   const m = mark.length;
-  if (text.slice(from - m, from) === mark && text.slice(to, to + m) === mark)
+  // Is `mark` there in a run of `n` marks on both sides? For stars: italic is an odd run, bold a run of two or more.
+  const has = n => mark === '*' ? n % 2 === 1 : mark === '**' ? n >= 2 : n >= 1;
+  const run = (at, step) => { let n = 0; while (text[at + step * n + (step < 0 ? -1 : 0)] === '*') n++; return n; };
+  const stars = mark === '*' || mark === '**';
+  const out = stars ? Math.min(run(from, -1), run(to, 1)) : +(text.slice(Math.max(0, from - m), from) === mark && text.slice(to, to + m) === mark && from >= m);
+  if (out && has(out))
     return { changes: [{ from: from - m, to: from, insert: '' }, { from: to, to: to + m, insert: '' }], from: from - m, to: to - m };
   const sel = text.slice(from, to);
-  if (sel.length >= 2 * m && sel.startsWith(mark) && sel.endsWith(mark))
+  let inside = 0;
+  if (stars) { while (sel[inside] === '*' && sel[sel.length - 1 - inside] === '*' && 2 * inside + 2 <= sel.length) inside++; }
+  else inside = +(sel.length >= 2 * m && sel.startsWith(mark) && sel.endsWith(mark));
+  if (inside && has(inside))
     return { changes: [{ from, to: from + m, insert: '' }, { from: to - m, to, insert: '' }], from, to: to - 2 * m };
   return { changes: [{ from, to: from, insert: mark }, { from: to, to, insert: mark }], from: from + m, to: to + m };
 }

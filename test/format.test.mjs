@@ -18,3 +18,15 @@ test('link puts the selection in the text or the address', () => {
   assert.deepEqual(run('go https://a.b', link('go https://a.b', 3, 14)), ['go [](https://a.b)', '']);
   assert.equal(link('', 0, 0).from, 1);
 });
+
+test('italic inside bold and bold inside italic nest like Obsidian', () => {
+  assert.deepEqual(run('a **word** b', wrap('a **word** b', 4, 8, '*')), ['a ***word*** b', 'word']);
+  assert.deepEqual(run('a ***word*** b', wrap('a ***word*** b', 5, 9, '*')), ['a **word** b', 'word']);
+  assert.deepEqual(run('a *word* b', wrap('a *word* b', 3, 7, '**')), ['a ***word*** b', 'word']);
+  assert.deepEqual(run('a ***word*** b', wrap('a ***word*** b', 5, 9, '**')), ['a *word* b', 'word']);
+  assert.deepEqual(run('**word**', wrap('**word**', 2, 6, '*')), ['***word***', 'word']);
+  assert.deepEqual(run('*word*', wrap('*word*', 1, 5, '**')), ['***word***', 'word']);
+  // The marks selected along with the word.
+  assert.deepEqual(run('a **word** b', wrap('a **word** b', 2, 10, '*')), ['a ***word*** b', '**word**']);
+  assert.deepEqual(run('a *word* b', wrap('a *word* b', 2, 8, '*')), ['a word b', 'word']);
+});

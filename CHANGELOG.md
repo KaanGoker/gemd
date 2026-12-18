@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+
+- Ctrl+I on a word inside `**bold**` makes it `***bold italic***` like Obsidian, instead of dropping a star. Ctrl+B inside `*italic*` works the same way.
+- The outline and `[[Note#Heading]]` links skip `## ` lines inside `$$` math blocks, `<!-- -->` comments and `%%` comments.
+- Link updates after a rename leave links inside inline code (`` `[[Note]]` ``) alone.
+- A date set on a card and then cleared gives the card line back byte for byte, trailing spaces included.
+- A card moved to another list and back keeps a blank line below it on its own side.
+
 ## 1.1.0
 
 - Hidden text warning: zero width characters, bidi controls, soft hyphens, tag characters and runs of variation selectors show as red marks in notes, reading view, tables and board cards. Hover a mark to see what it is. The file is not changed.

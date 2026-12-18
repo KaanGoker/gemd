@@ -188,3 +188,10 @@ test('settings and links that point out of the vault are refused', () => {
   assert.equal(dailyNote({ template: '../../secret' }, {}, d), null);
   assert.equal(dailyNote({ folder: 'C:/x' }, {}, d), null);
 });
+
+test('relink: links inside inline code stay as they are', () => {
+  const before = new VaultIndex(['Old Note.md', 'x.md']), after = new VaultIndex(['New One.md', 'x.md']);
+  const moved = new Map([['Old Note.md', 'New One.md']]);
+  const t = 'a `[[Old Note]]` b [[Old Note]] c ``[x](Old%20Note.md)`` d `x\n[[Old Note]]` e';
+  assert.deepEqual(relink(t, 'x.md', 'x.md', before, after, moved).slice(0, 2), ['a `[[Old Note]]` b [[New One]] c ``[x](Old%20Note.md)`` d `x\n[[Old Note]]` e', 1]);
+});

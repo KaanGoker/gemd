@@ -36,3 +36,17 @@ test('renameLinks rewrites wikilinks and Markdown links to the renamed file', ()
   assert.deepEqual(renameLinks('![[a.png]] ![[a.png|200]]', 'a.png', 'b.png', false), ['![[b.png]] ![[b.png|200]]', 2]);
   assert.deepEqual(renameLinks('nothing here', 'x', 'y'), ['nothing here', 0]);
 });
+
+test('anchors and sections skip math blocks and comments', () => {
+  const note = '# Top\n\n$$\n## Math\n$$\n\n<!--\n## Html\n-->\n\n%%\n## Pct\n%%\n\n## Real\n\nbody\n%%\n## Pct\n%%\nmore';
+  for (const h of ['Math', 'Html']) assert.equal(findAnchor(note, h), -1, h);
+  assert.equal(findAnchor(note, 'Pct'), -1);
+  assert.equal(section(note, 'Real'), '## Real\n\nbody\n%%\n## Pct\n%%\nmore');
+});
+
+test('renameLinks leaves inline code alone', () => {
+  const t = 'see `[[Old]]` and [[Old]], ``a `[[Old]]` b`` and `[x](Old.md)` [y](Old.md)\n`multi\n[[Old]]` [[Old|o]]';
+  assert.deepEqual(renameLinks(t, 'Old', 'New'), ['see `[[Old]]` and [[New]], ``a `[[Old]]` b`` and `[x](Old.md)` [y](New.md)\n`multi\n[[Old]]` [[New|o]]', 3]);
+  // An unclosed backtick is no code span.
+  assert.deepEqual(renameLinks('a ` [[Old]]', 'Old', 'New'), ['a ` [[New]]', 1]);
+});

@@ -122,9 +122,13 @@ test('a card moved away and back returns the board to its bytes', async () => {
     t = K.apply(t, K.moveCard(t, l[to].cards.at(-1), l[from], l[from].cards[i] ?? null));
     // A file without a final line break may gain one (an insert at its end starts on a new line).
     const want = !orig.endsWith('\n') && t.endsWith('\n') ? orig + '\n' : orig;
-    // Where a blank line touches the card (or the card is alone in its lane) the way back cannot tell
-    // which side of the card it was on: there only blank lines may shift.
-    if (lanes[from].cards.length === 1 || orig[c.end] === '\n' || orig.slice(c.start - 2, c.start) === '\n\n') assert.equal(t.replace(/\n+/g, '\n'), want.replace(/\n+/g, '\n'));
+    // A blank line above the card (other than the one under the lane heading) cannot be told on the way back
+    // from one below the card above, nor a blank line below the first card of a lane without one under its heading
+    // from that heading blank: there only blank lines may shift. Every other blank line stays on its side.
+    const head = lanes[from].headEnd, above = i ? lanes[from].cards[i - 1].end : head + (orig[head] === '\n' ? 1 : 0);
+    const blankAbove = c.start > above && /^\n+$/.test(orig.slice(above, c.start));
+    const headless = i === 0 && orig[head] !== '\n' && orig[c.end] === '\n';
+    if (blankAbove || headless) assert.equal(t.replace(/\n+/g, '\n'), want.replace(/\n+/g, '\n'));
     else assert.equal(t, want);
   }), { numRuns: RUNS });
 });
