@@ -1,14 +1,14 @@
 // @ts-check
 // Obsidian's formatting hotkeys as pure text edits: each returns { changes, from, to } for the new selection.
 
-// Bold, italic, comment and the like: wrap the selection in `mark`, or unwrap it when the mark is already there.
-// Stars nest like Obsidian: `*` inside `**bold**` gives `***bold***`, and `**` inside `*italic*` the same.
 /**
+ * Bold, italic, comment and the like: wrap the selection in `mark`, or unwrap it when the mark is already there.
+ * Stars nest like Obsidian: `*` inside `**bold**` gives `***bold***`, and `**` inside `*italic*` the same.
  * @param {string} text
- * @param {any} from
- * @param {any} to
+ * @param {number} from
+ * @param {number} to
  * @param {string} mark
- * @returns {{ changes: { from: any; to: any; insert: any; }[]; from: any; to: any; }}
+ * @returns {SelectionEdit}
  */
 export function wrap(text, from, to, mark) {
   const m = mark.length;
@@ -56,12 +56,12 @@ export function wrap(text, from, to, mark) {
   };
 }
 
-// Insert a Markdown link: the selection becomes the text, or the address when it is a URL.
 /**
+ * Insert a Markdown link: the selection becomes the text, or the address when it is a URL.
  * @param {string} text
- * @param {any} from
- * @param {any} to
- * @returns {{ changes: { from: any; to: any; insert: string; }[]; from: any; to: any; }}
+ * @param {number} from
+ * @param {number} to
+ * @returns {SelectionEdit}
  */
 export function link(text, from, to) {
   const sel = text.slice(from, to);

@@ -9,8 +9,8 @@ const { createRunner } = require('./runner.js');
 
 let runner = null;
 
-// Where the worker script is: dist/basesWorker.js of the extension (or any file, for tests).
 /**
+ * Where the worker script is: dist/basesWorker.js of the extension (or any file, for tests).
  * @param {string} file
  * @param {{ timeoutMs?: number, workerEnv?: Record<string, string> }} [opts]
  */
@@ -32,9 +32,10 @@ async function withImages(result, webview) {
 }
 
 /**
- * @param {{ source: string, view?: number | string, sort?: any, uri: import("vscode").Uri,
+ * @param {{ source: string, view?: number | string, sort?: { id?: unknown, dir?: unknown } | null,
+ *   uri: import("vscode").Uri,
  *   webview: import("vscode").Webview }} q
- * @returns {Promise<{ result?: any, error?: string, tooComplex?: boolean }>}
+ * @returns {Promise<import('./runner.js').Out>}
  */
 async function runQuery({ source, view, sort, uri, webview }) {
   if (!runner) throw new Error('The base evaluator is not set up.');

@@ -3,8 +3,8 @@
 import { META, parse, subtreeSize } from './kanbanModel.mjs';
 import { lanesEnd } from './kanbanLanes.mjs';
 
-// An insert at the end of a file without a final line break starts on a new line.
 /**
+ * An insert at the end of a file without a final line break starts on a new line.
  * @param {string} text
  * @param {number} at
  * @returns {string}
@@ -21,11 +21,11 @@ export function block(text, card) {
   return b.endsWith('\n') ? b : b + '\n';
 }
 
-// Move a card before `beforeCard`, or to the end of `lane` when beforeCard is null.
-// `complete`: the target lane is in the board's `complete-lists`, so the card gets ticked on the way in.
-// Blank lines right above `beforeCard` belong to the card above them (or, past the first one, to the lane heading),
-// so the card goes in before them: a card moved away and back keeps a blank line below it on its side.
 /**
+ * Move a card before `beforeCard`, or to the end of `lane` when beforeCard is null.
+ * `complete`: the target lane is in the board's `complete-lists`, so the card gets ticked on the way in.
+ * Blank lines right above `beforeCard` belong to the card above them (or, past the first one, to the lane heading),
+ * so the card goes in before them: a card moved away and back keeps a blank line below it on its side.
  * @param {string} text
  * @param {Card} card
  * @param {Lane} lane
@@ -48,18 +48,21 @@ export function moveCard(text, card, lane, beforeCard, complete = false) {
   return at < card.start ? [ins, del] : [del, ins];
 }
 
-// A new card at `at`, an offset at a line start.
+// Every kind of line break counts: a lone `\r` is one for other editors.
+const oneLine = s => s.split(/[\n\r\u2028\u2029]/).map(l => l.trim()).filter(Boolean).join(' ');
+
 /**
+ * A new card at `at`, an offset at a line start.
  * @param {number} at
  * @param {string} title
  * @returns {Change[]}
  */
 export function insertCard(at, title) {
-  return [{ from: at, to: at, insert: `- [ ] ${title.replace(/\s*\n\s*/g, ' ').trim()}\n` }];
+  return [{ from: at, to: at, insert: `- [ ] ${oneLine(title)}\n` }];
 }
 
-// A `- [ ]` subtask after the card's last line, indented like its other subtasks (a tab when it has none).
 /**
+ * A `- [ ]` subtask after the card's last line, indented like its other subtasks (a tab when it has none).
  * @param {string} text
  * @param {Card} card
  * @param {string} title
@@ -68,17 +71,17 @@ export function insertCard(at, title) {
 export function addSub(text, card, title) {
   const b = text.slice(card.start, card.end),
     indent = (/\n([ \t]+)- /.exec(b) || [])[1] || '\t';
-  const line = `${indent}- [ ] ${title.replace(/\s*\n\s*/g, ' ').trim()}\n`;
+  const line = `${indent}- [ ] ${oneLine(title)}\n`;
   return [{ from: card.end, to: card.end, insert: b.endsWith('\n') ? line : '\n' + line }];
 }
 
-// `top`: the board's `new-card-insertion-method` is prepend.
 /**
+ * `top`: the board's `new-card-insertion-method` is prepend.
  * @param {string} text
  * @param {Lane} lane
  * @param {string} title
  * @param {boolean} [top=false]
- * @returns {{ insert: string; from: any; to: any; }[]}
+ * @returns {Change[]}
  */
 export function addCard(text, lane, title, top = false) {
   const at = top && lane.cards.length ? lane.cards[0].start : lane.insertAt,
@@ -97,8 +100,8 @@ export function toggle(text, marker) {
 
 const cardPrefix = (text, card) => text.slice(card.start, card.lineEnd).match(/^- (?:\[[ xX]\] ?)?/)[0];
 
-// The editable part of a card: its block without the `- [ ] ` prefix and the final line break.
 /**
+ * The editable part of a card: its block without the `- [ ] ` prefix and the final line break.
  * @param {string} text
  * @param {Card} card
  * @returns {string}
@@ -135,8 +138,8 @@ export function duplicateCard(text, card) {
   return [{ from: card.end, to: card.end, insert: nl(text, card.end) + block(text, card) }];
 }
 
-// Set the card's `@{date}`, or add one at the end of its first line.
 /**
+ * Set the card's `@{date}`, or add one at the end of its first line.
  * @param {string} text
  * @param {Card} card
  * @param {string} date
@@ -149,14 +152,14 @@ export function setDate(text, card, date) {
     {
       from: card.start,
       to: card.lineEnd,
-      insert: /@\{[^}]*\}/.test(line) ? line.replace(/@\{[^}]*\}/, tag) : line + ' ' + tag,
+      insert: /@\{[^{}]*\}/.test(line) ? line.replace(/@\{[^{}]*\}/, tag) : line + ' ' + tag,
     },
   ];
 }
 
-// Tasks view: the card's `@{date}` and `@@{time}` at the end of its first line; an empty date clears both.
-// Each goes with the one blank Gemd writes before it, so a date set and cleared gives the line back byte for byte.
 /**
+ * Tasks view: the card's `@{date}` and `@@{time}` at the end of its first line; an empty date clears both.
+ * Each goes with the one blank Gemd writes before it, so a date set and cleared gives the line back byte for byte.
  * @param {string} text
  * @param {Card} card
  * @param {string} date
@@ -164,18 +167,18 @@ export function setDate(text, card, date) {
  * @returns {Change[]}
  */
 export function setWhen(text, card, date, time = '') {
-  const line = text.slice(card.start, card.lineEnd).replace(/[ \t]?@@?\{[^}]*\}/g, '');
+  const line = text.slice(card.start, card.lineEnd).replace(/[ \t]?@@?\{[^{}]*\}/g, '');
   return [
     { from: card.start, to: card.lineEnd, insert: line + (date ? ` @{${date}}` + (time ? ` @@{${time}}` : '') : '') },
   ];
 }
 
-// "New note from card": the card text becomes `[[name]]`, its trailing dates and tags stay.
-// Returns null when nothing is left to name the note.
 /**
+ * "New note from card": the card text becomes `[[name]]`, its trailing dates and tags stay.
+ * Returns null when nothing is left to name the note.
  * @param {string} text
  * @param {Card} card
- * @returns {{ name: any; changes: { from: any; to: any; insert: string; }[]; }}
+ * @returns {{ name: string; changes: Change[]; } | null}
  */
 export function linkCard(text, card) {
   const name = card.text
@@ -186,12 +189,19 @@ export function linkCard(text, card) {
     .trim();
   if (!name) return null;
   const s = card.start + text.slice(card.start).indexOf(card.text);
-  const rest = card.text.match(new RegExp(`(\\s+(${META}))+$`, 'u'))?.[0] || '';
+  // The run of dates and tags that reaches the end of the text, found in one pass.
+  let from = 0,
+    end = -1;
+  for (const m of card.text.matchAll(new RegExp(`(?<!\\s)\\s+(?:${META})`, 'gu'))) {
+    if (m.index !== end) from = m.index;
+    end = m.index + m[0].length;
+  }
+  const rest = end === card.text.length ? card.text.slice(from) : '';
   return { name, changes: [{ from: s, to: s + card.text.length, insert: `[[${name}]]${rest}` }] };
 }
 
-// Checked cards of lane i and its sublanes, in board order.
 /**
+ * Checked cards of lane i and its sublanes, in board order.
  * @param {Lane[]} lanes
  * @param {number} i
  * @returns {Card[]}
@@ -205,11 +215,11 @@ export const checkedInTree = (lanes, i) =>
  */
 export const archiveSection = body => `\n***\n\n## Archive\n\n${body}\n`;
 
-// Cards go to the end of the `## Archive` lane after `***`; both are created when missing.
 /**
+ * Cards go to the end of the `## Archive` lane after `***`; both are created when missing.
  * @param {string} text
  * @param {Card[]} cards
- * @returns {any[]}
+ * @returns {Change[]}
  */
 export function archiveCards(text, cards) {
   if (!cards.length) return [];
@@ -220,11 +230,11 @@ export function archiveCards(text, cards) {
   return [...dels, { from: at, to: at, insert: arch ? nl(text, at) + body : archiveSection(body) }];
 }
 
-// The `^id` block reference Obsidian links to, added to the card's first line when missing.
 /**
+ * The `^id` block reference Obsidian links to, added to the card's first line when missing.
  * @param {string} text
  * @param {Card} card
- * @returns {{ id: string; changes: { from: any; to: any; insert: string; }[]; }}
+ * @returns {{ id: string; changes: Change[]; }}
  */
 export function blockId(text, card) {
   const m = /\s\^([\w-]+)$/.exec(card.text);

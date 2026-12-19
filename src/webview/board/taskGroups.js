@@ -13,21 +13,21 @@ import { setWhen } from './datePicker.js';
 import { el, iconBtn } from './dom.js';
 import { taskEl } from './taskItem.js';
 
-// Grouped box: the box's own tasks and its day lists form one run, each named section starts its own run (its day
-// lists join it). A run shows its undated tasks first with no heading, then Today (with overdue), Tomorrow and After.
-// Dropping a task on Today or Tomorrow sets that date, the user's choice; After takes no drop, it names no day.
-// Not grouped but sorted (`mode`): each run is one list in sort order. Grouped and sorted: the sort applies inside
-// each group. A sorted run takes drops on its list only: a task goes to the end of the run's list (no reorder).
 /**
- * @param {any} box
- * @param {any} parts
- * @param {any} inShut
+ * Grouped box: the box's own tasks and its day lists form one run, each named section starts its own run (its day
+ * lists join it). A run shows its undated tasks first with no heading, then Today (with overdue), Tomorrow and After.
+ * Dropping a task on Today or Tomorrow sets that date, the user's choice; After takes no drop, it names no day.
+ * Not grouped but sorted (`mode`): each run is one list in sort order. Grouped and sorted: the sort applies inside
+ * each group. A sorted run takes drops on its list only: a task goes to the end of the run's list (no reorder).
+ * @param {HTMLElement} box
+ * @param {[Lane, string][]} parts each list with its section name ('' for the box's own and day lists)
+ * @param {(lane: Lane) => boolean} inShut whether a folded section hides the list
  * @param {Lane[]} lanes
- * @param {any} s
- * @param {any} drag
+ * @param {KanbanSettings} s
+ * @param {Drag} drag
  * @param {boolean} [grouped=true]
  * @param {string} [mode='']
- * @param {any} [sortItems=null]
+ * @param {MenuItem[] | null} [sortItems=null]
  */
 export function dateGroups(box, parts, inShut, lanes, s, drag, grouped = true, mode = '', sortItems = null) {
   const runs = [];

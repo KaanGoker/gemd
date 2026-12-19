@@ -2,24 +2,28 @@
 // The custom editor: one webview per note, kept in step with the VS Code document.
 const vscode = require('vscode');
 const hidden = require('./hidden.js');
+const { makeNonce, ownFiles, policy, remoteImages } = require('./csp.js');
 const { panels } = require('./panels.js');
 const { noteSync } = require('./noteSync.js');
 const { embeddedBoards } = require('./embeddedBoards.js');
+const { liveEmbeds } = require('./liveEmbeds.js');
 const { fontSize } = require('./viewState.js');
 const { editorMessages } = require('./editorMessages.js');
 const { baseMessages } = require('./bases/messages.js');
 
 function html(webview, ext) {
   const res = p => webview.asWebviewUri(vscode.Uri.joinPath(ext, p));
-  const csp = `default-src 'none'; img-src ${webview.cspSource} https: data:; style-src ${webview.cspSource} 'unsafe-inline'; script-src ${webview.cspSource}; font-src ${webview.cspSource}`;
+  const nonce = makeNonce(),
+    src = webview.cspSource,
+    csp = policy(nonce, { img: `${src}${remoteImages()} data:`, style: src, font: src });
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">
-<link rel="stylesheet" href="${res('media/katex/katex.min.css')}"><link rel="stylesheet" href="${res('media/style.css')}"><link rel="stylesheet" href="${res('media/bases.css')}"></head>
-<body><div id="bar" hidden></div><div id="root"></div><script src="${res('dist/webview.js')}"></script></body></html>`;
+<link rel="stylesheet" href="${res('media/katex/katex.min.css')}"><link rel="stylesheet" href="${res('media/style.css')}"><link rel="stylesheet" href="${res('media/bases.css')}"><link rel="stylesheet" href="${res('media/features.css')}"></head>
+<body><div id="bar" hidden></div><div id="root"></div><script nonce="${nonce}" src="${res('dist/webview.js')}"></script></body></html>`;
 }
 
 /**
  * @param {import("vscode").ExtensionContext} ctx
- * @returns {{ resolveCustomTextEditor(doc: any, panel: any): void; }}
+ * @returns {import("vscode").CustomTextEditorProvider}
  */
 function provider(ctx) {
   return {
@@ -27,7 +31,7 @@ function provider(ctx) {
       panel.webview.options = {
         enableScripts: true,
         localResourceRoots: [
-          ctx.extensionUri,
+          ...ownFiles(ctx.extensionUri),
           vscode.Uri.joinPath(doc.uri, '..'),
           ...(vscode.workspace.workspaceFolders || []).map(f => f.uri),
         ],
@@ -38,7 +42,11 @@ function provider(ctx) {
       panels.set(key, entry);
       const sync = noteSync(doc, panel, uri => entry.board(uri));
       const boards = embeddedBoards(panel, sync.enqueue);
-      entry.board = boards.changed;
+      const live = liveEmbeds(m => panel.webview.postMessage(m), boards.text, doc.uri);
+      entry.board = uri => {
+        boards.changed(uri);
+        live.changed(uri);
+      };
       const bases = baseMessages({ webview: panel.webview, uri: doc.uri });
       const cfg = vscode.workspace.onDidChangeConfiguration(e => {
         if (e.affectsConfiguration('gemd.fontSize')) panel.webview.postMessage({ type: 'font', fontSize: fontSize() });
@@ -51,8 +59,9 @@ function provider(ctx) {
         cfg.dispose();
         boards.flush();
         bases.dispose();
+        live.dispose();
       });
-      panel.webview.onDidReceiveMessage(editorMessages(ctx, doc, panel, entry, sync, boards, bases));
+      panel.webview.onDidReceiveMessage(editorMessages(ctx, doc, panel, entry, sync, boards, bases, live));
     },
   };
 }

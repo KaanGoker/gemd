@@ -4,10 +4,10 @@
 // except through `retag`, which edits the one card line.
 import { TAG, tagsOf } from './kanban.mjs';
 
-export const NO_TAG = 'No tag';
+const NO_TAG = 'No tag';
 
-// The first tag of the card's first line (with its `#`), or ''.
 /**
+ * The first tag of the card's first line (with its `#`), or ''.
  * @param {Card} card
  * @returns {string}
  */
@@ -15,11 +15,11 @@ export const firstTag = card => tagsOf(card.text)[0] || '';
 
 const keyOf = tag => tag.toLowerCase();
 
-// Rows for the board lanes (archive left out): [{key, label, cells}], tags A to Z, "No tag" last and always there.
-// `cells[i]` holds the cards of lane i that belong to the row.
 /**
+ * Rows for the board lanes (archive left out), tags A to Z, "No tag" last and always there.
+ * `cells[i]` holds the cards of lane i that belong to the row.
  * @param {Lane[]} lanes
- * @returns {any[]}
+ * @returns {SwimRow[]}
  */
 export function swimGrid(lanes) {
   const rows = new Map();
@@ -36,9 +36,9 @@ export function swimGrid(lanes) {
   return [...rows.values()].sort((a, b) => (!a.key ? 1 : !b.key ? -1 : a.key.localeCompare(b.key)));
 }
 
-// Change the card's first tag to `tag` (`#x` or `x`); '' removes it. With no tag on the line, `#x` goes at the end of
-// the line, before a `^block` id. Only the tag bytes (and one blank next to them) change.
 /**
+ * Change the card's first tag to `tag` (`#x` or `x`); '' removes it. With no tag on the line, `#x` goes at the end of
+ * the line, before a `^block` id. Only the tag bytes (and one blank next to them) change.
  * @param {string} text
  * @param {Card} card
  * @param {string} tag
@@ -65,16 +65,16 @@ export function retag(text, card, tag) {
   return [{ from, to: text[to] === ' ' ? to + 1 : to, insert: '' }];
 }
 
-// What dropping `card` (now in `from`) on lane `to`, row `row` (its tag, '' for No tag), before card `before` or at the
-// lane end, has to do: {tag, move}. `tag` is the new first tag when the row changes (undefined when it stays); the card
-// moves when the list changes or it is dropped before another card.
 /**
+ * What dropping `card` (now in `from`) on lane `to`, row `row` (its tag, '' for No tag), before card `before` or at the
+ * lane end, has to do. `tag` is the new first tag when the row changes (undefined when it stays); the card moves when
+ * the list changes or it is dropped before another card.
  * @param {Card} card
- * @param {any} from
- * @param {any} to
- * @param {any} row
- * @param {any} before
- * @returns {{ tag: any; move: boolean; }}
+ * @param {Lane} from
+ * @param {Lane} to
+ * @param {string} row
+ * @param {Card | null} before
+ * @returns {{ tag: string | undefined; move: boolean; }}
  */
 export function swimDrop(card, from, to, row, before) {
   const rowChanged = keyOf(firstTag(card)) !== keyOf(row);

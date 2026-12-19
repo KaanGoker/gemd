@@ -3,9 +3,9 @@
 import { EditorSelection } from '@codemirror/state';
 import { link, wrap } from '../../core/format.mjs';
 
-// Ctrl+L like Obsidian: text -> `- [ ] text`, `- text` -> `- [ ] text`, then tick and untick.
 /**
- * @param {any} v
+ * Ctrl+L like Obsidian: text -> `- [ ] text`, `- text` -> `- [ ] text`, then tick and untick.
+ * @param {import("@codemirror/view").EditorView} v
  * @returns {boolean}
  */
 export function toggleTask(v) {

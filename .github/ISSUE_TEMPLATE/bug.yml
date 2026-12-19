@@ -1,0 +1,43 @@
+name: Bug report
+description: Something does not work, or a file changed in a way it should not have
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: A small note or board that shows it
+      description: Please remove anything private first.
+      render: markdown
+  - type: checkboxes
+    id: bytes
+    attributes:
+      label: Did Gemd change text it should not have?
+      options:
+        - label: Yes, lines outside my edit changed
+  - type: input
+    id: version
+    attributes:
+      label: Gemd version
+    validations:
+      required: true
+  - type: dropdown
+    id: editor
+    attributes:
+      label: Editor
+      options: [VS Code, Cursor, VSCodium, Windsurf, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options: [Windows, macOS, Linux, WSL or another remote]
+    validations:
+      required: true

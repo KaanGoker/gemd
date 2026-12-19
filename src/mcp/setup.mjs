@@ -3,19 +3,22 @@
 // Each path is quoted for the shell the user pastes into, so a folder name can never run as a command.
 // POSIX: single quotes, a quote inside becomes '\''. Windows: double quotes, and no command at all
 // when a path holds a character cmd or PowerShell would still read (claude is then null).
+// A control character in a folder name could end the paste in a terminal and run what follows.
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\x00-\x1F\x7F-\x9F]/;
 const posix = s => `'${s.replace(/'/g, `'\\''`)}'`;
 const windows = s => (/["%!^&|<>`$\r\n\0]/.test(s) ? null : `"${s}"`);
 
 /**
- * @param {any} script
- * @param {any} vault
+ * @param {string} script
+ * @param {string} vault
  * @param {boolean} [win]
  * @returns {{ claude: string; cursor: string; claudeApprove: string; cursorApprove: string; }}
  */
 export function mcpSetup(script, vault, win = process.platform === 'win32') {
   const q = win ? windows : posix;
   const [a, b] = [q(script), q(vault)];
-  const claude = a && b && !/[\r\n\0]/.test(script + vault) ? `claude mcp add gemd -- node ${a} ${b}` : null;
+  const claude = a && b && !CONTROL.test(script + vault) ? `claude mcp add gemd -- node ${a} ${b}` : null;
   const cursor = JSON.stringify({ mcpServers: { gemd: { command: 'node', args: [script, vault] } } }, null, 2);
   const claudeApprove = claude && `${claude} --approve`;
   const cursorApprove = JSON.stringify(
@@ -26,9 +29,9 @@ export function mcpSetup(script, vault, win = process.platform === 'win32') {
   return { claude, cursor, claudeApprove, cursorApprove };
 }
 
-// The text of the setup tab.
 /**
- * @param {{ claude?: any, cursor?: any, claudeApprove?: any, cursorApprove?: any }} options
+ * The text of the setup tab.
+ * @param {ReturnType<typeof mcpSetup>} options
  * @returns {string}
  */
 export const setupDoc = ({

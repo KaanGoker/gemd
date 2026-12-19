@@ -15,11 +15,11 @@ const closePick = () => {
 };
 
 addEventListener('mousedown', e => {
-  if (pickEl && !pickEl.contains(e.target)) closePick();
+  if (pickEl && !pickEl.contains(/** @type {Node} */ (e.target))) closePick();
 });
 
 /**
- * @param {any} anchor
+ * @param {HTMLElement} anchor the button the picker opens under
  * @param {Card} card
  * @param {Lane} lane
  */
@@ -114,13 +114,13 @@ export function datePicker(anchor, card, lane) {
   box.style.top = (r.bottom + 6 + w.height > innerHeight ? Math.max(8, r.top - w.height - 6) : r.bottom + 6) + 'px';
 }
 
-// A card in a day list (`DD/MM/YY`), or in a list that holds day lists (a week), moves to the day list of its new
-// date when one exists, like the /todo rule; a day-list card whose date is cleared goes back to the list above it.
 /**
+ * A card in a day list (`DD/MM/YY`), or in a list that holds day lists (a week), moves to the day list of its new
+ * date when one exists, like the /todo rule; a day-list card whose date is cleared goes back to the list above it.
  * @param {Card} card
  * @param {Lane} lane
- * @param {any} d
- * @param {any} t
+ * @param {string} d the new date, '' to clear it
+ * @param {string} t the new time, '' for none
  */
 export function setWhen(card, lane, d, t) {
   edit(K.setWhen(text, card, d, t));

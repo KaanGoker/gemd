@@ -6,6 +6,7 @@ const approvals = require('./approvals.js');
 const hidden = require('./hidden.js');
 const demo = require('./demo.js');
 const { boardFile } = require('./panels.js');
+const { plain } = require('./safeText.js');
 const { VIEW, abs, activeUri, rel, tabCount } = require('./workspace.js');
 const { openAt } = require('./openLinks.js');
 const { Backlinks, linkMention } = require('./backlinks.js');
@@ -24,6 +25,7 @@ const { configureRunner } = require('./bases/query.js');
 // The note watcher: the backlinks index follows file changes, embedded boards redraw when their file changes.
 function watchNotes(backlinks, navigation) {
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.md');
+  const baseFiles = vscode.workspace.createFileSystemWatcher('**/*.base');
   const reindex = uri => {
     if (backlinks.index && !uri.path.includes('/node_modules/'))
       backlinks.read(uri).then(() => {
@@ -33,6 +35,8 @@ function watchNotes(backlinks, navigation) {
   };
   return [
     watcher,
+    baseFiles,
+    baseFiles.onDidChange(boardFile),
     watcher.onDidChange(reindex),
     watcher.onDidChange(boardFile),
     watcher.onDidCreate(reindex),
@@ -108,7 +112,7 @@ async function activate(ctx) {
   demo.register(ctx).catch(err => console.error("Gemd: what's new", err));
   vscode.commands.executeCommand('setContext', 'gemd.isVault', isVault());
   if (isVault() && tabCount() === 0) showHome(ctx);
-  askOnce(ctx).catch(err => vscode.window.showWarningMessage(`Gemd: ${err.message}`));
+  askOnce(ctx).catch(err => vscode.window.showWarningMessage(plain(`Gemd: ${err.message}`)));
 }
 
 module.exports = { activate };

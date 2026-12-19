@@ -11,17 +11,17 @@ import { text } from '../shared.js';
 import { clearTaskDrop, ownTree } from './dragdrop.js';
 import { isComplete } from './lanes.js';
 
-// A named sublist inside a box: drag its name to move it with its own sublists; a list dropped on it goes before or
-// after it (upper or lower half) at its level, a task dropped on it goes to the end of that sublist.
 /**
+ * A named sublist inside a box: drag its name to move it with its own sublists; a list dropped on it goes before or
+ * after it (upper or lower half) at its level, a task dropped on it goes to the end of that sublist.
  * @param {Lane} lane
- * @param {any} label
+ * @param {string} label
  * @param {Lane[]} lanes
- * @param {any} s
- * @param {any} drag
- * @param {any} n
- * @param {any} [sortItems=null]
- * @returns {any}
+ * @param {KanbanSettings} s
+ * @param {Drag} drag
+ * @param {number} n open tasks, shown when the section is folded
+ * @param {MenuItem[] | null} [sortItems=null]
+ * @returns {HTMLElement}
  */
 export function sectionEl(lane, label, lanes, s, drag, n, sortItems = null) {
   const closed = tasks.shut.has(lane.title);

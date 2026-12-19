@@ -5,14 +5,14 @@ const vscode = require('vscode');
 const V = require('../core/vault.mjs');
 const { isDir, rel } = require('./workspace.js');
 
-// One index of the vault's files, built once and kept current by the file watcher; links, embeds,
-// backlinks and new links all resolve through it with Obsidian's rules (`src/vault.mjs`).
+// Dot folders and packages are not part of the vault.
 const IX_EXCLUDE = '{**/node_modules/**,**/.*/**}';
 
+/** @type {PromiseLike<import("../core/vault.mjs").VaultIndex> | null} */
 let vaultIx = null;
 
 /**
- * @returns {any}
+ * @returns {PromiseLike<import('../core/vault.mjs').VaultIndex>}
  */
 const vaultIndex = () =>
   (vaultIx ??= vscode.workspace
@@ -20,13 +20,14 @@ const vaultIndex = () =>
     .then(us => new V.VaultIndex(us.map(rel).filter(Boolean))));
 
 /**
- * @param {any} f
- * @returns {any}
+ * Run `f` on the index when it has been built.
+ * @param {(ix: import('../core/vault.mjs').VaultIndex) => void} f
+ * @returns {PromiseLike<void> | undefined}
  */
 const indexed = f => vaultIx?.then(f);
 
-// The watcher that keeps the index current when files appear or go (a folder counts for all its files).
 /**
+ * The watcher that keeps the index current when files appear or go (a folder counts for all its files).
  * @returns {import("vscode").Disposable[]}
  */
 function watchIndex() {

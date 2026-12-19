@@ -10,15 +10,15 @@ import { ui } from './state.js';
 export const boardLanes = () => K.parse(text).filter(l => !l.archive);
 
 /**
- * @param {any} l
- * @returns {any}
+ * @param {Lane} l
+ * @returns {string}
  */
 export const lanePath = l => (l.parent ? lanePath(l.parent) + ' / ' : '') + l.title;
 
 /**
- * @param {any} s
+ * @param {KanbanSettings} s
  * @param {Lane} lane
- * @returns {any}
+ * @returns {boolean}
  */
 export const isComplete = (s, lane) => (s['complete-lists'] || []).includes(lane.title);
 

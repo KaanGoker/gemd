@@ -4,6 +4,7 @@ import { esc, follow, inline, vscode } from '../shared.js';
 import { WidgetType } from '@codemirror/view';
 import { reading } from './reading.js';
 import { renderBoard, setBoardText } from './boardEmbed.js';
+import { drawBaseFile, dropBaseFile, viewOf } from './baseFile.js';
 
 const embeds = new Map();
 
@@ -75,6 +76,10 @@ export class NoteEmbed extends WidgetType {
     };
     return box;
   }
+  destroy(dom) {
+    const b = dom.querySelector('.ne-body');
+    if (b instanceof HTMLElement) dropBaseFile(b);
+  }
   ignoreEvent() {
     return true;
   }
@@ -88,19 +93,23 @@ function fillEmbed(body, target) {
   }
   const t = embeds.get(target);
   if (t?.board) return renderBoard(body, target);
+  if (t?.base) return drawBaseFile(body, t.base, viewOf(target));
+  dropBaseFile(body);
   body.classList.toggle('missing', t == null);
   body.innerHTML = t == null ? `${esc(target)} not found` : miniMarkdown(t);
 }
 
-// Shortcut: a note embed shows the note as it was when this note opened; reopen the note to refresh it. A board embed
-// is live.
 /**
- * @param {any} name
- * @param {any} t
+ * Shortcut: a note embed shows the note as it was when this note opened; reopen the note to refresh it. A board embed
+ * is live.
+ * @param {string} name
+ * @param {string | null} t the text, null when the note or the part is missing
  * @param {boolean} [board=false]
+ * @param {boolean} [base=false]
  */
-export function embedded(name, t, board = false) {
-  if (board && t != null) {
+export function embedded(name, t, board = false, base = false) {
+  if (base && t != null) embeds.set(name, { base: t });
+  else if (board && t != null) {
     setBoardText(name, t);
     embeds.set(name, { board: true });
   } else embeds.set(name, t);

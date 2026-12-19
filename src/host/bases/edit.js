@@ -11,7 +11,7 @@ const { checkNotePath } = require('./safePath.js');
 /**
  * @param {string} path vault-relative path of the note
  * @param {string} key property name
- * @param {{ typed?: string, value?: any }} input what was typed into the cell, or the value itself (a checkbox)
+ * @param {{ typed?: string, value?: PropValue }} input what was typed into the cell, or the value itself (a checkbox)
  * @param {Set<string>} allowed paths of the notes the views returned; nothing else is written
  * @returns {Promise<boolean>} whether the note changed
  */

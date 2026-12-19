@@ -3,14 +3,14 @@
 import { FileObj, Link, dateText, toStr, typeOf } from './types.mjs';
 
 /**
- * @typedef {{ t: string, v?: any, path?: string, reason?: string }} Cell
+ * @typedef {{ t: string, v?: string | number | boolean | Cell[], path?: string, reason?: string }} Cell
  */
 
 // A cell shows at most this many values in all, so a deeply shared list cannot grow into a huge page.
 const SHOWN = 60;
 
 /**
- * @param {any} v
+ * @param {BValue} v
  * @param {{ left: number }} [room]
  * @returns {Cell}
  */
@@ -51,9 +51,9 @@ export function cellOf(v, room = { left: SHOWN }) {
  */
 export const unsupportedCell = (src, reason) => ({ t: 'unsupported', v: src, reason });
 
-// What a card or header calls an image property value: a link to an attachment, a web address or a color.
 /**
- * @param {any} v
+ * What a card or header calls an image property value: a link to an attachment, a web address or a color.
+ * @param {BValue} v
  * @returns {{ kind: 'link' | 'url' | 'color', value: string } | null}
  */
 export function imageOf(v) {

@@ -5,12 +5,13 @@ import * as K from '../core/kanban.mjs';
 import { fail, findNote, notes, read } from './files.mjs';
 import { join } from 'node:path';
 import { commit } from './commit.mjs';
+import { hiddenText } from './hiddenText.mjs';
 
-// The board text with `\n` line ends (what kanban.mjs works on), and how to map its offsets back to the raw file.
 /**
+ * The board text with `\n` line ends (what kanban.mjs works on), and how to map its offsets back to the raw file.
  * @param {string} root
- * @param {any} ref
- * @returns {object}
+ * @param {unknown} ref
+ * @returns {NoteRef & { raw: string, text: string, bom: number, crs: number[] }}
  */
 export function load(root, ref) {
   const note = findNote(root, ref);
@@ -51,7 +52,7 @@ function cardInfo(card, index) {
 
 /**
  * @param {string} root
- * @returns {{ boards: { path: any; lists: number; cards: number; open: number; }[]; }}
+ * @returns {{ boards: { path: string; lists: number; cards: number; open: number; }[]; }}
  */
 export function listBoards(root) {
   const boards = [];
@@ -78,8 +79,8 @@ export function listBoards(root) {
 
 /**
  * @param {string} root
- * @param {{ board?: any }} [options]
- * @returns {object}
+ * @param {{ board?: unknown }} [options]
+ * @returns {Record<string, unknown>}
  */
 export function readBoard(root, { board } = {}) {
   const b = load(root, board),
@@ -94,7 +95,7 @@ export function readBoard(root, { board } = {}) {
     complete: done.includes(l.title) || undefined,
     cards: l.cards.map(cardInfo),
   }));
-  return { path: b.path, lists };
+  return { path: b.path, lists, ...hiddenText(b.text) };
 }
 
 // A list by title, or by its path `Parent / Child` when the title repeats.
@@ -116,17 +117,17 @@ function findList(lanes, ref, what = 'list') {
   );
 }
 
-// A card by `card_index` in `list`, or by its text: exact, then any case, then a part of it; it must be unique.
 /**
+ * A card by `card_index` in `list`, or by its text: exact, then any case, then a part of it; it must be unique.
  * @param {Lane[]} lanes
- * @param {any} args
- * @returns {any}
+ * @param {CardArgs} args
+ * @returns {{ card: Card, lane: Lane }}
  */
 export function findCard(lanes, args) {
   const lane = args.list != null && args.list !== '' ? findList(lanes, args.list) : null;
   if (args.card_index != null) {
     if (!lane) fail('card_index needs list.');
-    const card = lane.cards[args.card_index];
+    const card = typeof args.card_index === 'number' ? lane.cards[args.card_index] : undefined;
     if (!Number.isInteger(args.card_index) || !card)
       fail(`No card ${args.card_index} in ${lanePath(lane)}; it has ${lane.cards.length} cards, from index 0.`);
     return { card, lane };
@@ -149,13 +150,16 @@ export function findCard(lanes, args) {
         `"${want}" matches ${hits.length} cards: ${hits.map(h => `${lanePath(h.lane)} [${h.index}] ${h.card.text}`).join('; ')}. Pass more of the text, or list with card_index.`,
       );
   }
+  const above = pool.find(h => h.card.subs.some(s => s.text.toLowerCase().includes(low)));
+  if (above)
+    fail(`"${want}" is a subtask of the card "${above.card.text}". Pass that card, and the subtask in subtask.`);
   fail(`No card matching "${want}"${lane ? ` in ${lanePath(lane)}` : ''}. read_board lists the cards.`);
 }
 
-// Apply kanban.mjs changes (offsets in the `\n` text) to the raw file: offsets shift past BOM and `\r`, new line ends
-// follow the file.
 /**
- * @param {any} b
+ * Apply kanban.mjs changes (offsets in the `\n` text) to the raw file: offsets shift past BOM and `\r`, new line ends
+ * follow the file.
+ * @param {ReturnType<typeof load>} b
  * @param {Change[]} changes
  * @returns {boolean}
  */
@@ -193,8 +197,8 @@ const pos = (p, n) => {
 
 /**
  * @param {string} root
- * @param {{ board?: any, list?: any, text?: any, position?: any }} [options]
- * @returns {{ board: any; list: string; index: number; card: string; line: any; }}
+ * @param {CardArgs} [options]
+ * @returns {{ board: string; list: string; index: number; card: string; line: number; }}
  */
 export function addCard(root, { board, list, text, position } = {}) {
   const b = load(root, board),
@@ -217,8 +221,8 @@ export function addCard(root, { board, list, text, position } = {}) {
 
 /**
  * @param {string} root
- * @param {Record<string, any>} [args]
- * @returns {object}
+ * @param {CardArgs} [args]
+ * @returns {Record<string, unknown>}
  */
 export function moveCard(root, args = {}) {
   const b = load(root, args.board),
@@ -239,15 +243,40 @@ export function moveCard(root, args = {}) {
 }
 
 /**
+ * Tick or untick one `- [ ]` line under a card; the card itself stays as it is.
+ * @param {ReturnType<typeof load>} b
+ * @param {Lane} lane
+ * @param {Card} card
+ * @param {CardArgs} args
+ */
+function setSubtaskDone(b, lane, card, args) {
+  const { subtask } = args,
+    done = args.done === true;
+  if (typeof subtask !== 'string' || !subtask.trim()) fail('subtask must be the text of the subtask.');
+  const low = subtask.trim().toLowerCase(),
+    subs = card.subs.filter(s => s.checked !== null),
+    exact = subs.filter(s => s.text.trim().toLowerCase() === low),
+    hits = exact.length ? exact : subs.filter(s => s.text.toLowerCase().includes(low)),
+    names = subs.map(s => s.text).join('; ') || 'none';
+  if (!hits.length) fail(`No subtask matching "${subtask}" under "${card.text}". Its subtasks: ${names}.`);
+  if (hits.length > 1) fail(`"${subtask}" matches ${hits.length} subtasks of "${card.text}": ${names}. Pass more of the text.`);
+  const [sub] = hits;
+  const changed = write(b, sub.checked === done ? [] : K.toggle(b.text, sub.marker));
+  const line = where(b.text, sub.marker);
+  return { board: b.path, list: lanePath(lane), card: card.text, subtask: sub.text, done, changed, line };
+}
+
+/**
  * @param {string} root
- * @param {Record<string, any>} [args]
- * @returns {{ board: any; list: string; card: any; done: any; changed: boolean; line: any; }}
+ * @param {CardArgs} [args]
+ * @returns {{ board: string; list: string; card: string; done: boolean; changed: boolean; line: number; }}
  */
 export function setCardDone(root, args = {}) {
   if (typeof args.done !== 'boolean') fail('done must be true or false.');
   const b = load(root, args.board),
     lanes = K.parse(b.text),
     { card, lane } = findCard(lanes, args);
+  if (args.subtask != null) return setSubtaskDone(b, lane, card, args);
   let changes = [];
   if (card.marker === -1) changes = [{ from: card.start + 2, to: card.start + 2, insert: args.done ? '[x] ' : '[ ] ' }];
   else if (card.checked !== args.done) changes = K.toggle(b.text, card.marker);

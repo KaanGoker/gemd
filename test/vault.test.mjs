@@ -91,7 +91,7 @@ test('relink: a renamed note gets every link that pointed to it, in its own styl
   const moved = new Map([['Old Note.md', 'New One.md']]);
   const t = 'a [[Old Note]] b [[old note|alias]] c ![[Old Note#H]] d [[Other/Old Note]] e [x](../Old%20Note.md) f [y](/Old%20Note.md#h) g [[Old Notes]]';
   const [out, n] = relink(t, 'Notes/x.md', 'Notes/x.md', before, after, moved);
-  assert.equal(out, 'a [[New One]] b [[New One|alias]] c ![[New One#H]] d [[Other/Old Note]] e [x](New%20One.md) f [y](New%20One.md#h) g [[Old Notes]]');
+  assert.equal(out, 'a [[New One]] b [[New One|alias]] c ![[New One#H]] d [[Other/Old Note]] e [x](../New%20One.md) f [y](New%20One.md#h) g [[Old Notes]]');
   assert.equal(n, 5);
 });
 

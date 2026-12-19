@@ -16,22 +16,23 @@ function frontMatter(doc) {
 
 /**
  * @param {string} root
- * @param {{ path?: any }} [options]
- * @returns {{ path: any; has_front_matter: boolean; properties: {}; }}
+ * @param {{ path?: unknown }} [options]
+ * @returns {{ path: string; has_front_matter: boolean; properties: Record<string, unknown>; }}
  */
 export function getProperties(root, { path } = {}) {
   const n = open(root, path, true),
     fm = frontMatter(n.doc);
   if (!fm) return { path: n.path, has_front_matter: false, properties: {} };
+  /** @type {Record<string, unknown>} */
   const properties = {};
-  for (const e of F.entries(n.doc, fm)) if (!(e.key in properties)) properties[e.key] = F.valueOf(e);
+  for (const e of F.entries(n.doc, fm)) F.addOwn(properties, e.key, () => F.valueOf(e));
   return { path: n.path, has_front_matter: true, properties };
 }
 
 /**
  * @param {string} root
- * @param {{ path?: any, key?: any, value?: any }} [options]
- * @returns {object}
+ * @param {{ path?: unknown, key?: unknown, value?: unknown }} [options]
+ * @returns {Record<string, unknown>}
  */
 export function setProperty(root, { path, key, value } = {}) {
   if (!F.okKey(key))

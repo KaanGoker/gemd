@@ -42,11 +42,12 @@ function count(result) {
  * reads its file.
  * @param {HTMLElement} host
  * @param {string} [source]
+ * @param {string} [view] the name of the view to open first
  * @returns {{ id: string, destroy(): void }}
  */
-export function mountBase(host, source) {
+export function mountBase(host, source, view) {
   const id = 'base' + ++seq,
-    st = { view: 0, sort: null },
+    st = { view: view ?? 0, sort: null },
     folded = new Set();
   const ask = () => vscode.postMessage({ type: 'baseQuery', id, source, view: st.view, sort: st.sort });
   let last = null;
@@ -93,8 +94,8 @@ export function mountBase(host, source) {
   };
 }
 
-// The host's answer to a query: drawn into the mount that asked.
 /**
+ * The host's answer to a query: drawn into the mount that asked.
  * @param {{ id: string }} m
  */
 export const baseResult = m => mounts.get(m.id)?.(m);

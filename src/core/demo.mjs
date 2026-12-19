@@ -7,8 +7,8 @@ import { addCard, apply, parse } from './kanban.mjs';
 // The file at the vault root that marks a copy of the demo vault; demo commands only run where it is.
 export const DEMO_MARK = '.gemd-demo';
 
-// `{{date+N:FORMAT}}` (or `date-N`) becomes the local date N days from `now` in a moment.js format.
 /**
+ * `{{date+N:FORMAT}}` (or `date-N`) becomes the local date N days from `now` in a moment.js format.
  * @param {string} text
  * @param {Date} [now]
  * @returns {string}
@@ -22,8 +22,8 @@ export function fillDates(text, now = new Date()) {
 const tags = s => [...s].map(c => String.fromCodePoint(0xe0000 + c.codePointAt(0))).join('');
 const ch = n => String.fromCharCode(n);
 
-// A short note that looks harmless; hidden in it: a zero width space, a right-to-left override and a line of tag text.
 /**
+ * A short note that looks harmless; hidden in it: a zero width space, a right-to-left override and a line of tag text.
  * @returns {string}
  */
 export function hiddenNote() {
@@ -41,11 +41,11 @@ export function hiddenNote() {
   ].join('\n');
 }
 
-// What the "Simulate an Agent Edit" command writes: a line at the end of the note, a card on top of the first list.
 /**
- * @param {any} note
- * @param {any} board
- * @returns {{ note: string; board: any; }}
+ * What the "Simulate an Agent Edit" command writes: a line at the end of the note, a card on top of the first list.
+ * @param {string} note
+ * @param {string} board
+ * @returns {{ note: string; board: string; }}
  */
 export function agentEdit(note, board) {
   const line = '- Agent: checked the rain API limits, 1,000 calls a day are free. See [[Estimates]].\n';
@@ -57,10 +57,10 @@ export function agentEdit(note, board) {
   };
 }
 
-// The tour shows once for each minor version from 1.1 on; `seen` is the last minor version it showed for.
 /**
- * @param {any} version
- * @param {any} seen
+ * The tour shows once for each minor version from 1.1 on; `seen` is the last minor version it showed for.
+ * @param {string} version
+ * @param {string} seen
  * @returns {boolean}
  */
 export function shouldShowNews(version, seen) {
@@ -69,7 +69,7 @@ export function shouldShowNews(version, seen) {
   return (maj > 1 || (maj === 1 && min >= 1)) && seen !== cur;
 }
 /**
- * @param {any} v
+ * @param {string} v
  * @returns {string}
  */
 export const minorOf = v => String(v).split('.').slice(0, 2).join('.');

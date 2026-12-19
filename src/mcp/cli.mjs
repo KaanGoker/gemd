@@ -28,6 +28,11 @@ if (!(seconds > 0)) {
   process.stderr.write('gemd mcp: --approve-timeout needs a number of seconds.\n');
   process.exit(1);
 }
-configure({ root, approve: flag('--approve') || process.env.GEMD_APPROVE === '1', timeoutMs: seconds * 1000 });
+// Anything but an empty value, 0, false or off asks for approval, so a typo or a setting that was not filled in never
+// turns it off. GEMD_APPROVE_SETTING is the setting of the Claude Code plugin; either of the two is enough.
+const asks = v => !/^(0|false|off)?$/i.test((v || '').trim());
+const approve = flag('--approve') || asks(process.env.GEMD_APPROVE) || asks(process.env.GEMD_APPROVE_SETTING);
+process.stderr.write(`gemd mcp: ${approve ? 'every write waits for approval in VS Code' : 'writes directly'}\n`);
+configure({ root, approve, timeoutMs: seconds * 1000 });
 // eslint-disable-next-line no-undef
 serve(root, typeof GEMD_VERSION === 'string' ? GEMD_VERSION : '0.0.0');

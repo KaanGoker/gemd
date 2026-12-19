@@ -3,8 +3,8 @@
 // edits are made on that text with kanban.mjs and go back as line and character edits on the board file.
 import { parse } from './kanban.mjs';
 
-// The link of an embed that can be a board: no `#section`, no image; alias dropped. Else null.
 /**
+ * The link of an embed that can be a board: no `#section`, no image; alias dropped. Else null.
  * @param {string} name
  * @returns {string}
  */
@@ -15,8 +15,8 @@ export function boardTarget(name) {
   return file;
 }
 
-// The board lanes of the text, archive left out.
 /**
+ * The board lanes of the text, archive left out.
  * @param {string} text
  * @returns {Lane[]}
  */
@@ -26,11 +26,11 @@ const lineCh = (s, off) => {
   const before = s.slice(0, off);
   return { line: before.split('\n').length - 1, ch: off - (before.lastIndexOf('\n') + 1) };
 };
-// Offset changes on `s` as the host's edits: line/character ranges, all against the text before the edit.
 /**
+ * Offset changes on `s` as the host's edits: line/character ranges, all against the text before the edit.
  * @param {string} s
  * @param {Change[]} changes
- * @returns {any}
+ * @returns {LineChange[]}
  */
 export const toEdits = (s, changes) =>
   changes.map(c => ({ from: lineCh(s, c.from), to: lineCh(s, c.to), insert: c.insert }));

@@ -7,8 +7,9 @@ const { replaceEdit } = require('./workspace.js');
 /**
  * @param {import("vscode").TextDocument} doc
  * @param {import("vscode").WebviewPanel} panel
- * @param {any} onOtherDocument
- * @returns {object}
+ * @param {(uri: import("vscode").Uri) => void} onOtherDocument a change to a document other than `doc`
+ * @returns {{ post: (own?: boolean) => Thenable<boolean>, enqueue: (fn: () => Promise<unknown>) => void,
+ *   applyEdits: (changes: LineChange[]) => void, dispose(): void }}
  */
 function noteSync(doc, panel, onOtherDocument) {
   let pending = 0,
@@ -17,7 +18,11 @@ function noteSync(doc, panel, onOtherDocument) {
   // `own`: an undo or redo of edits made in Gemd, which the review of outside changes leaves out.
   const post = (own = false) => panel.webview.postMessage({ type: 'update', text: doc.getText(), own });
   const enqueue = fn => {
-    queue = queue.then(fn);
+    // A failed edit must not stop the ones after it; the webview gets the real text back.
+    queue = queue.then(fn).catch(err => {
+      console.error('Gemd: edit', err);
+      post(true);
+    });
   };
   const sub = vscode.workspace.onDidChangeTextDocument(e => {
     if (e.document === doc && pending === 0 && e.contentChanges.length) post(e.reason !== undefined);

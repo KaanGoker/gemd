@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { cpuMs } from './cpu.mjs';
 import { Sim } from '../src/core/graphsim.mjs';
 
 const ring = n => ({ nodes: Array.from({ length: n }, (_, i) => ({ id: i })), edges: Array.from({ length: n }, (_, i) => [i, (i + 1) % n]) });
@@ -29,10 +30,9 @@ test('Sim: pinned node stays, 2,000 nodes tick fast', () => {
   for (let i = 1; i < n; i++) g.edges.push([i, Math.floor(Math.random() * i)]);
   const s = new Sim(g);
   s.pin(5, 10, 20);
-  const t = Date.now();
-  for (let k = 0; k < 50; k++) s.tick();
+  const ms = cpuMs(() => { for (let k = 0; k < 50; k++) s.tick(); }, 2000) / 50;
   assert.equal(s.x[5], 10); assert.equal(s.y[5], 20);
-  assert.ok((Date.now() - t) / 50 < 40, `tick ${(Date.now() - t) / 50} ms`);
+  assert.ok(ms < 40, `tick ${ms} ms`);
 });
 
 test('Sim: nearest finds the node under a point', () => {

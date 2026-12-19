@@ -6,7 +6,8 @@ import { localGraph, withoutOrphans } from '../core/graph.mjs';
 const api = acquireVsCodeApi();
 const cv = /** @type {HTMLCanvasElement} */ (document.getElementById('cv')),
   ctx = cv.getContext('2d');
-const $ = id => /** @type {any} */ (document.getElementById(id));
+const $ = id => /** @type {HTMLElement} */ (document.getElementById(id));
+const $input = id => /** @type {HTMLInputElement} */ (document.getElementById(id));
 const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
 
 let full = { nodes: [], edges: [] },
@@ -45,8 +46,8 @@ const palette = () => ({
 function rebuild() {
   if (sim) graph.nodes.forEach((n, i) => saved.set(n.id, [sim.x[i], sim.y[i]]));
   let g = full;
-  if ($('local').checked) g = current ? localGraph(g, current, 2) : { nodes: [], edges: [] };
-  if (!$('orphans').checked) g = withoutOrphans(g);
+  if ($input('local').checked) g = current ? localGraph(g, current, 2) : { nodes: [], edges: [] };
+  if (!$input('orphans').checked) g = withoutOrphans(g);
   graph = g;
   sim = new Sim(g);
   g.nodes.forEach((n, i) => {
@@ -66,7 +67,7 @@ function rebuild() {
   touched = false;
   $('count').textContent = `${g.nodes.length} notes, ${g.edges.length} links`;
   $('empty').hidden = g.nodes.length > 0;
-  $('empty').textContent = $('local').checked && !current ? 'Open a note to see its local graph.' : 'No notes to show.';
+  $('empty').textContent = $input('local').checked && !current ? 'Open a note to see its local graph.' : 'No notes to show.';
   matchSearch();
   dirty = true;
 }
@@ -288,15 +289,15 @@ cv.addEventListener('pointerleave', () => {
   }
 });
 
-$('q').addEventListener('input', e => {
+$input('q').addEventListener('input', e => {
   query = /** @type {HTMLInputElement} */ (e.target).value;
   matchSearch();
 });
-$('local').addEventListener('change', () => {
+$input('local').addEventListener('change', () => {
   saved.clear();
   rebuild();
 });
-$('orphans').addEventListener('change', rebuild);
+$input('orphans').addEventListener('change', rebuild);
 $('fit').addEventListener('click', () => {
   touched = false;
   fit();
@@ -318,7 +319,7 @@ window.addEventListener('message', ({ data: m }) => {
     rebuild();
   } else if (m.type === 'current') {
     current = m.id || '';
-    if ($('local').checked) {
+    if ($input('local').checked) {
       saved.clear();
       rebuild();
     } else dirty = true;

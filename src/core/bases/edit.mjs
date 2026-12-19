@@ -6,12 +6,12 @@ import { okKey, okValue, propertyChange } from '../frontmatter.mjs';
 
 const NUM = /^-?\d+(\.\d+)?$/;
 
-// The value for what was typed into a cell, shaped like the value that was there (a number stays a number, a list
-// is comma separated); empty text clears the property to null, or to [] for a list.
 /**
+ * The value for what was typed into a cell, shaped like the value that was there (a number stays a number, a list
+ * is comma separated); empty text clears the property to null, or to [] for a list.
  * @param {string} typed
- * @param {any} was
- * @returns {any}
+ * @param {PropValue | undefined} was the value that was there
+ * @returns {PropValue}
  */
 export function parseInput(typed, was) {
   const t = String(typed).trim();
@@ -29,13 +29,13 @@ export function parseInput(typed, was) {
   return t.replace(/[\r\n]+/g, ' ');
 }
 
-// The edit that sets `key` to `value` in the note text: { from, to, insert } against `text` as it is (line breaks
-// and all), or null when nothing changes. Throws an Error with a plain message when the edit is refused.
 /**
+ * The edit that sets `key` to `value` in the note text: { from, to, insert } against `text` as it is (line breaks
+ * and all), or null when nothing changes. Throws an Error with a plain message when the edit is refused.
  * @param {string} text
  * @param {string} key
- * @param {any} value
- * @returns {{ from: number, to: number, insert: string } | null}
+ * @param {unknown} value
+ * @returns {Change | null}
  */
 export function propertyEdit(text, key, value) {
   if (!okKey(key)) throw new Error(`"${key}" is not a property name this view can write.`);

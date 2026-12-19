@@ -5,12 +5,13 @@ const vscode = require('vscode');
 const { openLink } = require('../openLinks.js');
 const { runQuery } = require('./query.js');
 const { setNoteProperty } = require('./edit.js');
+const { plain } = require('../safeText.js');
 const { onNotesChanged } = require('./notes.js');
 
 /**
- * @param {{ webview: import("vscode").Webview, uri: import("vscode").Uri, text?: () => string }} o
+ * @param {{ webview: import("vscode").Webview, uri: import("vscode").Uri, text?: () => string }} options
  *   `text` gives the base's own text (a .base file); a block in a note sends its text with the query.
- * @returns {{ handlers: Record<string, (m: any) => any>, dispose(): void }}
+ * @returns {{ handlers: MessageHandlers, dispose(): void }}
  */
 function baseMessages({ webview, uri, text }) {
   const queries = new Map(),
@@ -51,7 +52,7 @@ function baseMessages({ webview, uri, text }) {
             ok,
           );
         } catch (err) {
-          vscode.window.showWarningMessage(`Gemd: ${err.message}`);
+          vscode.window.showWarningMessage(plain(`Gemd: ${err.message}`));
         }
         refresh();
       },

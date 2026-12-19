@@ -5,10 +5,10 @@ import { safeRegex } from './safeRegex.mjs';
 
 const OPS = ['&&', '||', '==', '!=', '>=', '<=', '+', '-', '*', '/', '%', '>', '<', '!', '(', ')', '[', ']', ',', '.'];
 
-// Tokens: { t: 'num'|'str'|'id'|'re'|'op', v }. A `/` where an operand is expected starts a regular expression.
 /**
+ * Tokens: { t: 'num'|'str'|'id'|'re'|'op', v }. A `/` where an operand is expected starts a regular expression.
  * @param {string} src
- * @returns {{ t: string, v: any }[]}
+ * @returns {{ t: string, v: string | number | RegExp }[]}
  */
 export function tokenize(src) {
   const out = [];
@@ -58,11 +58,11 @@ export function tokenize(src) {
 const BIN = [['||'], ['&&'], ['==', '!='], ['<', '>', '<=', '>='], ['+', '-'], ['*', '/', '%']];
 
 /**
- * @typedef {{ k: string, [key: string]: any }} Node
+ * @typedef {{ k: string, [key: string]: unknown }} Node
  */
 
-// Parse an expression into a tree; throws Unsupported on anything this reader does not understand.
 /**
+ * Parse an expression into a tree; throws Unsupported on anything this reader does not understand.
  * @param {string} src
  * @returns {Node}
  */
@@ -78,7 +78,7 @@ export function parseExpr(src) {
   const level = n => {
     if (n === BIN.length) return unary();
     let l = level(n + 1);
-    while (peek()?.t === 'op' && BIN[n].includes(peek().v)) {
+    while (peek()?.t === 'op' && BIN[n].includes(/** @type {string} */ (peek().v))) {
       const op = toks[p++].v;
       l = { k: 'bin', op, l, r: level(n + 1) };
     }

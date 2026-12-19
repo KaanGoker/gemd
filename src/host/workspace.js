@@ -14,7 +14,7 @@ const activeUri = () =>
   /** @type {{ uri?: vscode.Uri } | undefined} */ (vscode.window.tabGroups.activeTabGroup.activeTab?.input)?.uri;
 
 /**
- * @param {any} p
+ * @param {string} p
  * @returns {string}
  */
 const noteName = p => path.posix.basename(p).replace(/\.md$/i, '').toLowerCase();
@@ -28,7 +28,7 @@ const rootPath = () => vaultRoot()?.path.replace(/\/$/, '');
 
 /**
  * @param {import("vscode").Uri} uri
- * @returns {any}
+ * @returns {string | null}
  */
 const rel = uri => {
   const r = rootPath();
@@ -36,7 +36,7 @@ const rel = uri => {
 };
 
 /**
- * @param {any} p
+ * @param {string} p
  * @returns {import("vscode").Uri}
  */
 const abs = p => vscode.Uri.joinPath(vaultRoot(), p);
@@ -48,7 +48,7 @@ const abs = p => vscode.Uri.joinPath(vaultRoot(), p);
 const readText = async uri => Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
 
 /**
- * @param {any} u
+ * @param {import("vscode").Uri} u
  * @returns {Promise<boolean>}
  */
 const exists = async u => {
@@ -61,7 +61,7 @@ const exists = async u => {
 };
 
 /**
- * @param {any} u
+ * @param {import("vscode").Uri} u
  * @returns {Promise<boolean>}
  */
 const isDir = async u => {
@@ -73,8 +73,8 @@ const isDir = async u => {
 };
 
 /**
- * @param {any} p
- * @returns {Promise<any>}
+ * @param {string} p vault-relative path
+ * @returns {Promise<Record<string, unknown>>} the parsed file, `{}` when it is missing or not an object
  */
 const readJson = async p => {
   try {
@@ -85,13 +85,13 @@ const readJson = async p => {
 };
 
 /**
- * @returns {Promise<any>}
+ * @returns {Promise<AppConfig>}
  */
-const appConfig = () => (vaultRoot() ? readJson('.obsidian/app.json') : Promise.resolve({}));
+const appConfig = async () => (vaultRoot() ? await readJson('.obsidian/app.json') : {});
 
 /**
- * @param {any} list
- * @returns {Promise<any>}
+ * @param {string[]} list
+ * @returns {Promise<string>}
  */
 const firstFolder = async list => {
   for (const f of list) if (!f || (await isDir(abs(f)))) return f;
@@ -99,8 +99,8 @@ const firstFolder = async list => {
 };
 
 /**
- * @param {any} s
- * @returns {any}
+ * @param {string} s
+ * @returns {string}
  */
 const decode = s => {
   try {
@@ -115,8 +115,8 @@ const decode = s => {
  */
 const tabCount = () => vscode.window.tabGroups.all.reduce((n, g) => n + g.tabs.length, 0);
 
-// A WorkspaceEdit that replaces the given line/character ranges (the shape the webview sends) in one file.
 /**
+ * A WorkspaceEdit that replaces the given line/character ranges (the shape the webview sends) in one file.
  * @param {import("vscode").Uri} uri
  * @param {LineChange[]} changes
  * @returns {import("vscode").WorkspaceEdit}

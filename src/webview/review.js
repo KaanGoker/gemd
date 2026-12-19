@@ -20,21 +20,21 @@ let base = null,
   cards = null;
 
 /**
- * @param {any} t
+ * @param {string} t
  */
 export function startReview(t) {
   base = t;
   cards = null;
 }
-// The board's way to edit without moving the baseline, and to redraw after "Mark as seen".
 /**
- * @param {any} h
+ * The board's way to edit without moving the baseline, and to redraw after "Mark as seen".
+ * @param {{ edit: (changes: Change[]) => void, showBoard: () => void }} h
  */
 export const reviewHooks = h => {
   hooks = h;
 };
 /**
- * @param {any} v
+ * @param {import("@codemirror/view").EditorView | null} v
  * @param {string} [t=text]
  */
 export function setReviewView(v, t = text) {
@@ -42,9 +42,9 @@ export function setReviewView(v, t = text) {
   if (!v) refresh(t);
 }
 
-// Own edits on the board ({from, to, insert} on `prev`) and own undo or redo from VS Code.
 /**
- * @param {any} prev
+ * Own edits on the board (on `prev`) and own undo or redo from VS Code.
+ * @param {string} prev
  * @param {Change[]} changes
  */
 export function ownEdit(prev, changes) {
@@ -53,18 +53,18 @@ export function ownEdit(prev, changes) {
   if (!view) refresh(apply(prev, changes));
 }
 /**
- * @param {any} prev
- * @param {any} next
+ * @param {string} prev
+ * @param {string} next
  */
 export function ownText(prev, next) {
   if (base != null && prev !== next) base = carry(base, prev, [diffRange(prev, next)]);
 }
 
-// Board cards new or changed since the baseline, as card starts in `t`.
 /**
- * @param {any} t
+ * Whether a board card is new or changed since the baseline, as card starts in `t`.
+ * @param {string} t
  * @param {Card} card
- * @returns {any}
+ * @returns {boolean}
  */
 export function cardChanged(t, card) {
   if (base == null) return false;
@@ -138,7 +138,7 @@ function refresh(t) {
   render();
 }
 
-export function markSeen() {
+function markSeen() {
   base = view ? view.state.doc.toString() : text;
   open = false;
   if (view) view.dispatch({ effects: redraw.of(null) });

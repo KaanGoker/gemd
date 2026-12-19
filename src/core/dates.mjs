@@ -52,7 +52,7 @@ const TOKENS =
   /\[([^\]]*)\]|YYYY|YY|Y|Qo|Q|MMMM|MMM|MM|Mo|M|DDDD|DDDo|DDD|Do|DD|D|dddd|ddd|dd|do|d|E|e|GGGG|GG|gggg|gg|WW|Wo|W|ww|wo|w|HH|H|hh|h|kk|k|mm|m|ss|s|SSS|SS|S|A|a|X|x|ZZ|Z/g;
 
 /**
- * @param {any} d
+ * @param {Date} d
  * @param {string} fmt
  * @returns {string}
  */
@@ -114,32 +114,32 @@ export function formatDate(d, fmt) {
     ZZ: () => zone(d, ''),
     Z: () => zone(d, ':'),
   };
-  return String(fmt).replace(TOKENS, (t, lit) => (lit !== undefined ? lit : f[t]()));
+  return String(fmt).slice(0, 1000).replace(TOKENS, (t, lit) => (lit !== undefined ? lit : f[t]()));
 }
 
-// The core Templates plugin: `{{title}}` (and any other var), then `{{date}}`, `{{time}}`, `{{date:FORMAT}}`,
-// `{{time:FORMAT}}`.
 /**
+ * The core Templates plugin: `{{title}}` (and any other var), then `{{date}}`, `{{time}}`, `{{date:FORMAT}}`,
+ * `{{time:FORMAT}}`.
  * @param {string} text
- * @param {Record<string, any>} [vars]
- * @param {{ dateFormat?: any, timeFormat?: any }} [options]
+ * @param {Record<string, string>} [vars]
+ * @param {{ dateFormat?: string, timeFormat?: string }} [options]
  * @param {Date} [now]
  * @returns {string}
  */
 export function fillTemplate(text, vars = {}, { dateFormat, timeFormat } = {}, now = new Date()) {
   for (const [k, v] of Object.entries(vars)) text = text.replace(new RegExp(`{{${k}}}`, 'gi'), () => v);
-  return text.replace(/{{(date|time)(?::(.*?))?}}/gi, (_, kind, fmt) =>
+  return text.replace(/{{(date|time)(?::((?:(?!{{).)*?))?}}/gi, (_, kind, fmt) =>
     formatDate(now, fmt || (kind.toLowerCase() === 'date' ? dateFormat || 'YYYY-MM-DD' : timeFormat || 'HH:mm')),
   );
 }
 
-// The core Daily notes plugin: the note's title from `format`, the folders to try (a set folder must exist), the
-// template file. Null when the folder, the title or the template would point out of the vault.
 /**
- * @param {Record<string, any>} [daily]
- * @param {Record<string, any>} [app]
+ * The core Daily notes plugin: the note's title from `format`, the folders to try (a set folder must exist), the
+ * template file. Null when the folder, the title or the template would point out of the vault.
+ * @param {{ format?: string, folder?: string, template?: string }} [daily] .obsidian/daily-notes.json
+ * @param {{ newFileLocation?: string, newFileFolderPath?: string }} [app] .obsidian/app.json
  * @param {Date} [now]
- * @returns {{ folders: any[]; name: string; template: string; }}
+ * @returns {{ folders: string[]; name: string; template: string; } | null}
  */
 export function dailyNote(daily = {}, app = {}, now = new Date()) {
   const name = formatDate(now, daily.format || 'YYYY-MM-DD').trim();

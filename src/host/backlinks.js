@@ -8,6 +8,17 @@ const path = require('path');
 const { EXCLUDE, activeUri, appConfig, noteName, rel } = require('./workspace.js');
 const { vaultIndex } = require('./vaultIndex.js');
 
+/**
+ * A line of another note that links to the open note, or names it without a link.
+ * @typedef {object} Hit
+ * @property {import("vscode").Uri} uri The note the line is in.
+ * @property {'link' | 'mention'} kind
+ * @property {{ line: number, from: number, to: number, text: string }} l The span of the link or mention in its line.
+ * @property {{ line: number, from: number, to: number }} [m] The mention, for kind `mention`.
+ * @property {string} [title] The title that was found, for kind `mention`.
+ * @property {string} [target] The vault path of the open note, for kind `mention`.
+ */
+
 // The entries of a group under the note each one sits in, notes in path order, entries in line order.
 function byNote(items) {
   const by = new Map();
@@ -152,10 +163,10 @@ class Backlinks {
   }
 }
 
-// "Link it": the plain mention becomes a link with one range edit; the rest of the file is not touched.
 /**
- * @param {any} el
- * @returns {Promise<string>}
+ * "Link it": the plain mention becomes a link with one range edit; the rest of the file is not touched.
+ * @param {Hit} el
+ * @returns {Promise<unknown>}
  */
 async function linkMention(el) {
   if (!el?.m) return;

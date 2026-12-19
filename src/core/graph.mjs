@@ -18,12 +18,12 @@ const reindex = (g, keep) => {
   };
 };
 
-// The link graph of a vault: one node per note, one edge per pair of notes joined by a resolved link
-// (either direction, once); `degree` is the number of notes a note is joined to. files: [{path, links: [link text]}].
 /**
- * @param {any} files
+ * The link graph of a vault: one node per note, one edge per pair of notes joined by a resolved link
+ * (either direction, once); `degree` is the number of notes a note is joined to. files: [{path, links: [link text]}].
+ * @param {{ path: string, links: string[] }[]} files
  * @param {import("./vault.mjs").VaultIndex} ix
- * @returns {{ nodes: { id: any; title: any; degree: number; }[]; edges: any[][]; }}
+ * @returns {Graph}
  */
 export function buildGraph(files, ix) {
   const nodes = [],
@@ -33,8 +33,9 @@ export function buildGraph(files, ix) {
       at.set(f.path, nodes.length);
       nodes.push({ id: f.path, title: titleOf(f.path), degree: 0 });
     }
-  const seen = new Set(),
-    edges = [];
+  const seen = new Set();
+  /** @type {[number, number][]} */
+  const edges = [];
   for (const f of files) {
     const a = at.get(f.path);
     if (a == null) continue;
@@ -55,16 +56,16 @@ export function buildGraph(files, ix) {
 
 /**
  * @param {Graph} g
- * @returns {{ nodes: any[]; edges: any; }}
+ * @returns {Graph}
  */
 export const withoutOrphans = g => reindex(g, n => n.degree > 0);
 
-// The note and the notes within `depth` links of it, in either direction. Empty when the note is not in the graph.
 /**
+ * The note and the notes within `depth` links of it, in either direction. Empty when the note is not in the graph.
  * @param {Graph} g
- * @param {any} id
+ * @param {string} id
  * @param {number} [depth=2]
- * @returns {{ nodes: any[]; edges: any; }}
+ * @returns {Graph}
  */
 export function localGraph(g, id, depth = 2) {
   const start = g.nodes.findIndex(n => n.id === id);

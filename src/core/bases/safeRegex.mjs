@@ -22,9 +22,9 @@ function escapeSet(e) {
   return /^[^A-Za-z0-9]$/.test(e) && e.charCodeAt(0) < 128 ? e : null;
 }
 
-// The ASCII characters an atom matches, or null when that is not plain: no `.`, no negated class, no unicode, no
-// \s \D \W \S \p, nothing outside ASCII.
 /**
+ * The ASCII characters an atom matches, or null when that is not plain: no `.`, no negated class, no unicode, no
+ * \s \D \W \S \p, nothing outside ASCII.
  * @param {string} atom the atom's source, without its quantifier
  * @param {string} flags
  * @returns {Set<string> | null}

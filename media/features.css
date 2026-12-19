@@ -1,0 +1,78 @@
+/* Gemd 2.2: properties form, callout folds, footnotes, mermaid, embeds, keyboard focus. */
+
+/* ---------- properties form ---------- */
+.cm-props { margin: 4px 0 14px; padding: 6px 10px 8px; border: 1px solid var(--line); border-radius: 8px; font: 0.85em/1.4 var(--sans); background: color-mix(in srgb, var(--text) 3%, transparent); cursor: default; }
+.cm-props-bar { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; font: 0.8em var(--sans); color: var(--muted); }
+.cm-props-bar .pf-why { color: var(--vscode-editorWarning-foreground, #cca700); }
+.pf-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.82em; }
+.pf-source { font: inherit; text-transform: none; letter-spacing: 0; font-weight: 400; background: none; border: 1px solid transparent; color: var(--muted); border-radius: 4px; padding: 0 6px; cursor: pointer; }
+.pf-source:hover { color: var(--text); border-color: var(--line); }
+.pf-row { display: grid; grid-template-columns: 18px 130px 1fr 20px; align-items: center; gap: 8px; min-height: 26px; }
+.pf-row + .pf-row { border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.pf-type { width: 18px; height: 18px; border-radius: 4px; color: var(--muted); font-size: 0.78em; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.pf-type[data-t="text"]::before { content: "T"; }
+.pf-type[data-t="number"]::before { content: "#"; }
+.pf-type[data-t="checkbox"]::before { content: "\2713"; }
+.pf-type[data-t="date"]::before, .pf-type[data-t="datetime"]::before { content: "D"; }
+.pf-type[data-t="list"]::before { content: "\2261"; }
+.pf-type[data-t="complex"]::before { content: "{}"; }
+.pf-key { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-in { font: inherit; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 2px 6px; min-width: 0; width: 100%; box-sizing: border-box; color-scheme: light; }
+:is(.vscode-dark, .vscode-high-contrast):not(.vscode-high-contrast-light) .pf-in { color-scheme: dark; }
+.pf-in:hover:not(:disabled) { border-color: var(--line); }
+.pf-in:focus { outline: none; border-color: var(--vscode-focusBorder, var(--accent)); background: var(--vscode-input-background); }
+.pf-in:disabled { opacity: 1; }
+.pf-in-checkbox { width: auto; margin: 0 0 0 6px; justify-self: start; }
+.pf-in-date, .pf-in-datetime, .pf-in-number { max-width: 190px; }
+.pf-complex { color: var(--muted); font-family: var(--mono); font-size: 0.9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 0; }
+.pf-chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.pf-chip-x { font: inherit; background: none; border: none; color: var(--muted); cursor: pointer; padding: 0 2px; line-height: 1; }
+.pf-chip-x:hover { color: var(--text); }
+.pf-chip-in { font: inherit; color: var(--text); background: transparent; border: none; outline: none; flex: 1 1 28px; min-width: 28px; width: 28px; padding: 2px 4px; }
+.pf-del { font: inherit; background: none; border: none; color: var(--muted); cursor: pointer; opacity: 0; padding: 0; }
+.pf-row:hover .pf-del, .pf-del:focus { opacity: 1; }
+.pf-del:hover { color: var(--vscode-errorForeground, #f14c4c); }
+.pf-add { margin-top: 4px; display: flex; gap: 6px; align-items: center; }
+.pf-add-btn { font: inherit; background: none; border: none; color: var(--muted); cursor: pointer; padding: 2px 0; }
+.pf-add-btn:hover { color: var(--text); }
+.pf-add input, .pf-add select { font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; }
+.pf-add-go { font: inherit; padding: 2px 10px; border-radius: 4px; border: none; cursor: pointer; color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+.pf-add-msg { color: var(--vscode-errorForeground, #f14c4c); }
+.reading .pf-row { grid-template-columns: 18px 130px 1fr; }
+
+/* ---------- callout folds ---------- */
+.cm-callout-fold { display: inline-flex; vertical-align: middle; margin-left: 8px; cursor: pointer; color: rgb(var(--c)); opacity: 0.75; user-select: none; }
+.cm-callout-fold:hover { opacity: 1; }
+.cm-callout-fold svg { width: 1em; height: 1em; transition: transform 0.12s; }
+.cm-callout-fold.closed svg { transform: rotate(-90deg); }
+.cm-callout-closed { padding-bottom: 6px; }
+.pf-left { margin-top: 4px; color: var(--muted); font-size: 0.92em; }
+.cm-callout-warn { margin-left: 4px; width: 1.1em; height: 1.1em; border-radius: 50%; background: var(--vscode-errorForeground, #f14c4c); color: #fff; font: 700 0.75em/1.1em var(--sans); text-align: center; }
+
+/* ---------- footnotes ---------- */
+.cm-fnref { color: var(--accent); cursor: pointer; font-size: 0.72em; font-weight: 600; padding: 0 1px; }
+.cm-fnref:hover { text-decoration: underline; }
+.cm-fninline { color: var(--muted); }
+.cm-fnref-raw { color: var(--accent); }
+.cm-fndef { font-size: 0.9em; color: var(--muted); }
+.cm-fndef.cm-fncont { padding-left: 1.6em !important; }
+.cm-fn-num { color: var(--accent); cursor: pointer; font-weight: 600; margin-right: 0.35em; }
+.cm-fn-back { color: var(--accent); cursor: pointer; margin-left: 0.5em; }
+.cm-fn-flash { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.cm-fn-pop { position: fixed; z-index: 50; max-width: 360px; padding: 6px 10px; border-radius: 6px; font: 0.85em/1.45 var(--sans); color: var(--vscode-editorHoverWidget-foreground, var(--text)); background: var(--vscode-editorHoverWidget-background, var(--bg)); border: 1px solid var(--vscode-editorHoverWidget-border, var(--line)); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); pointer-events: none; }
+
+/* ---------- mermaid ---------- */
+.cm-mermaid { position: relative; text-align: center; cursor: default; }
+.cm-mermaid .mm-body svg { max-width: 100%; height: auto; }
+.cm-mermaid .mm-error { color: var(--vscode-errorForeground, #f14c4c); text-align: left; font-size: 0.9em; margin-bottom: 4px; }
+.cm-mermaid .mm-source { text-align: left; margin: 0; padding: 6px 8px; overflow-x: auto; font: 0.85em var(--mono); background: var(--code-bg); border-radius: 4px; }
+.cm-mermaid .bs-edit-block { position: absolute; top: 4px; right: 6px; opacity: 0; }
+.cm-mermaid:hover .bs-edit-block { opacity: 1; }
+
+/* ---------- keyboard on boards ---------- */
+article.card:focus { outline: none; }
+article.card:focus-visible { outline: 2px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
+.kb-confirm { display: flex; gap: 8px; align-items: center; margin-top: 6px; padding: 4px 6px; border-radius: 4px; font-size: 0.9em; background: color-mix(in srgb, var(--vscode-errorForeground, #f14c4c) 14%, transparent); }
+.kb-confirm button { font: inherit; padding: 1px 8px; border-radius: 4px; border: 1px solid var(--line); cursor: pointer; color: var(--text); background: var(--bg); }
+.kb-confirm button:first-of-type { color: var(--vscode-button-foreground); background: var(--vscode-button-background); border-color: transparent; }

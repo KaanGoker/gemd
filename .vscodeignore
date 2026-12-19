@@ -12,3 +12,4 @@ media/tab.svg
 NOTES-*.md
 jsconfig.json
 eslint.config.mjs
+scripts/**

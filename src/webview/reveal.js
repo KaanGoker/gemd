@@ -7,7 +7,7 @@ import { reading } from './preview/reading.js';
 
 /**
  * @param {import("@codemirror/view").EditorView} view
- * @param {any} line
+ * @param {number} line 0-based
  */
 export function revealLine(view, line) {
   if (view) {
@@ -32,10 +32,10 @@ export function revealLine(view, line) {
   setTimeout(() => card.classList.remove('found'), 2600);
 }
 
-// Scroll to `#Heading` or `#^block` from a link.
 /**
+ * Scroll to `#Heading` or `#^block` from a link.
  * @param {import("@codemirror/view").EditorView} view
- * @param {any} sub
+ * @param {string} sub a heading, or `^id` for a block
  */
 export function revealAnchor(view, sub) {
   if (!view) return;

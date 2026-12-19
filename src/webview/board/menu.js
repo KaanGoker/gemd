@@ -3,6 +3,7 @@
 import { el, icon } from './dom.js';
 import { esc } from '../shared.js';
 
+/** @type {HTMLElement | null} */
 let menuEl = null;
 
 export function closeMenu() {
@@ -10,12 +11,12 @@ export function closeMenu() {
   menuEl = null;
 }
 
-// items: [icon, label, fn] or [icon, label, [sub items]] or '-'; a label starting with '!' asks for a second click.
 /**
- * @param {any} x
- * @param {any} y
- * @param {any} items
- * @param {any} [parent=null]
+ * A popup menu at (x, y); a sub menu goes inside its `parent`.
+ * @param {number} x
+ * @param {number} y
+ * @param {MenuItem[]} items
+ * @param {HTMLElement | null} [parent=null]
  */
 export function menu(x, y, items, parent = null) {
   if (!parent) closeMenu();
@@ -45,7 +46,7 @@ export function menu(x, y, items, parent = null) {
       b.onclick = e => {
         e.stopPropagation();
         if (label.startsWith('!') && !b.dataset.sure) {
-          b.dataset.sure = 1;
+          b.dataset.sure = '1';
           b.querySelector('span').textContent = 'Click again to confirm';
           b.classList.add('danger');
           return;
@@ -70,7 +71,7 @@ export function menu(x, y, items, parent = null) {
 }
 
 addEventListener('mousedown', e => {
-  if (menuEl && !menuEl.contains(e.target)) closeMenu();
+  if (menuEl && !menuEl.contains(/** @type {Node} */ (e.target))) closeMenu();
 });
 
 addEventListener('keydown', e => {

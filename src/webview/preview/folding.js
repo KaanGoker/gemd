@@ -44,8 +44,8 @@ function toggleFold(v, line) {
 }
 
 /**
- * @param {any} tr
- * @returns {any}
+ * @param {import("@codemirror/state").Transaction} tr
+ * @returns {boolean}
  */
 export const foldChanged = tr => tr.effects.some(e => e.is(foldEffect) || e.is(unfoldEffect));
 
@@ -70,10 +70,10 @@ export const foldsToHost = EditorView.updateListener.of(u => {
   }, 300);
 });
 
-// Folds saved last time, only where that line still starts a foldable heading.
 /**
+ * Folds saved last time, only where that line still starts a foldable heading.
  * @param {import("@codemirror/view").EditorView} view
- * @param {any} folds
+ * @param {number[]} folds line numbers
  */
 export function restoreFolds(view, folds) {
   ensureSyntaxTree(view.state, view.state.doc.length, 500);

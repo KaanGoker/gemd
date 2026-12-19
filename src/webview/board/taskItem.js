@@ -20,9 +20,11 @@ function circle(card) {
   return b;
 }
 
-// After "Add a task": Today, Tomorrow and Pick date sit under the new task for 5 seconds. Untouched, the task keeps
-// no date; a choice sets it. `offer` survives re-renders until it is chosen or the time is up.
-/** @type {{ title: string, timer?: ReturnType<typeof setTimeout> } | null} */
+/**
+ * After "Add a task": Today, Tomorrow and Pick date sit under the new task for 5 seconds. Untouched, the task keeps
+ * no date; a choice sets it. `offer` survives re-renders until it is chosen or the time is up.
+ * @type {{ title: string, timer?: ReturnType<typeof setTimeout> } | null}
+ */
 let offer = null;
 
 /**
@@ -72,18 +74,18 @@ function offerEl(card, lane) {
   return bar;
 }
 
-// In a sorted box a task takes no drop of its own (its place comes from the sort): the drop falls through to its list.
 /**
+ * In a sorted box a task takes no drop of its own (its place comes from the sort): the drop falls through to its list.
  * @param {Card} card
  * @param {Lane} lane
- * @param {any} s
- * @param {any} drag
+ * @param {KanbanSettings} s
+ * @param {Drag} drag
  * @param {boolean} [sorted=false]
- * @returns {any}
+ * @returns {HTMLElement}
  */
 export function taskEl(card, lane, s, drag, sorted = false) {
   const node = el('article', 'card task' + (card.checked ? ' done' : ''));
-  node.dataset.start = card.start;
+  node.dataset.start = String(card.start);
   if (cardChanged(text, card)) node.classList.add('changed');
   node.dataset.search = searchKey(card);
   // Drag a task onto another task to put it before that one, in that task's list.
@@ -117,7 +119,7 @@ export function taskEl(card, lane, s, drag, sorted = false) {
     if (d.start !== card.start) edit(K.moveCard(text, d, lane, card, isComplete(s, lane)));
   };
   node.ondblclick = e => {
-    if (!e.target.closest('a,button')) editCard(node, card);
+    if (!/** @type {Element} */ (e.target).closest('a,button')) editCard(node, card);
   };
   const body = el('div', 'body');
   const title = el('div', 'title');
@@ -148,6 +150,7 @@ export function taskEl(card, lane, s, drag, sorted = false) {
     body.insertBefore(spot, body.querySelector('.chip'));
     inputIn(spot, '', 'Subtask, Enter to add, Esc to cancel', v => edit(K.addSub(text, card, v)), 1);
   };
+  /** @type {MenuItem[]} */
   const extra = card.checked ? [] : [['plus', 'Add a subtask', addSub], '-'];
   node.oncontextmenu = e => cardMenu(e, lane, card, s, extra);
   const more = iconBtn('dots', 'Card menu (or right-click)', 'more');

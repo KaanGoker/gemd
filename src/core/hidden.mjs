@@ -103,8 +103,8 @@ function decodeVS(cps) {
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
 
-// Every hidden run in `s`: `{from, len, code, name, text?}`, `from` and `len` in UTF-16 units like a document offset.
 /**
+ * Every hidden run in `s`: `{from, len, code, name, text?}`, `from` and `len` in UTF-16 units like a document offset.
  * @param {string} s
  * @returns {{ from: number; len: number; code: string; name: string; text?: string }[]}
  */
@@ -145,10 +145,10 @@ export function scanHidden(s) {
  */
 export const hasHidden = s => scanHidden(s).length > 0;
 
-// The same with `{line, ch}` (0-based, UTF-16 columns, lines split at \r\n, \r and \n like VS Code).
 /**
+ * The same with `{line, ch}` (0-based, UTF-16 columns, lines split at \r\n, \r and \n like VS Code).
  * @param {string} s
- * @returns {any[]}
+ * @returns {HiddenFinding[]}
  */
 export function findHidden(s) {
   const found = scanHidden(s);
@@ -166,7 +166,7 @@ export function findHidden(s) {
 }
 
 /**
- * @param {any} f
+ * @param {{ len: number, code: string, name: string, text?: string }} f
  * @returns {string}
  */
 export const hiddenMessage = f =>
@@ -176,18 +176,21 @@ export const hiddenMessage = f =>
       ? `Hidden characters starting at ${f.code} (${f.name})`
       : `Hidden character ${f.code} (${f.name})`;
 
-// Mark hidden runs in rendered HTML (table cells, board cards) with `wrap(finding)`; tags and their attributes stay as
-// they are.
 /**
+ * Mark hidden runs in rendered HTML (table cells, board cards) with `wrap(finding)`; tags and their attributes stay as
+ * they are.
  * @param {string} html
- * @param {any} wrap
+ * @param {(run: HiddenRun) => string} wrap
  * @returns {string}
  */
 export function wrapHidden(html, wrap) {
   let out = '',
-    last = 0;
+    last = 0,
+    at = 0,
+    inTag = false;
   for (const f of scanHidden(html)) {
-    if (html.lastIndexOf('<', f.from) > html.lastIndexOf('>', f.from)) continue;
+    for (; at < f.from; at++) if (html[at] === '<' || html[at] === '>') inTag = html[at] === '<';
+    if (inTag) continue;
     out += html.slice(last, f.from) + wrap(f);
     last = f.from + f.len;
   }

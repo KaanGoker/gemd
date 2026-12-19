@@ -131,7 +131,7 @@ test('rename_note: every wikilink and Markdown link follows; code stays; the set
   assert.ok(!existsSync(join(v, 'Research.md')));
   assert.equal(read(v, 'Notes/Findings.md'), research);
   assert.equal(read(v, 'Decisions.md'), before['Decisions.md'].replace('[[Research#Data sources]]', '[[Findings#Data sources]]').replace('[[Research#Open questions]]', '[[Findings#Open questions]]'));
-  assert.equal(read(v, 'Sub/Rel.md'), before['Sub/Rel.md'].replace('(../Research.md#Data%20sources)', '(Findings.md#Data%20sources)').replace('[[Research#Goal|go]]', '[[Findings#Goal|go]]'));
+  assert.equal(read(v, 'Sub/Rel.md'), before['Sub/Rel.md'].replace('(../Research.md#Data%20sources)', '(../Notes/Findings.md#Data%20sources)').replace('[[Research#Goal|go]]', '[[Findings#Goal|go]]'));
   assert.equal(settings(read(v, BOARD)), settings(before[BOARD]));
   assert.equal(read(v, BOARD), before[BOARD].replace('[[Research]]', '[[Findings]]'));
   assert.equal(r.links_updated, r.files_updated.reduce((n, f) => n + f.links, 0));

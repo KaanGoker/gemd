@@ -12,14 +12,14 @@ import { edit } from './edit.js';
 /**
  * @param {Card} card
  * @param {Lane} lane
- * @param {any} li
- * @param {any} s
- * @param {any} drag
- * @returns {any}
+ * @param {number} li
+ * @param {KanbanSettings} s
+ * @param {Pick<Drag, 'v' | 'drop'>} drag
+ * @returns {HTMLElement}
  */
 export function cardEl(card, lane, li, s, drag) {
   const node = el('article', 'card' + (card.checked ? ' done' : ''));
-  node.dataset.start = card.start;
+  node.dataset.start = String(card.start);
   if (cardChanged(text, card)) node.classList.add('changed');
   node.dataset.search = searchKey(card);
   node.draggable = true;
@@ -44,7 +44,7 @@ export function cardEl(card, lane, li, s, drag) {
   };
   node.oncontextmenu = e => cardMenu(e, lane, card, s);
   node.ondblclick = e => {
-    if (!lane.archive && !e.target.closest('a,input')) editCard(node, card);
+    if (!lane.archive && !/** @type {Element} */ (e.target).closest('a,input')) editCard(node, card);
   };
   const row = el('div', 'row');
   if (card.checked !== null && s['show-checkboxes'] !== false) {
@@ -80,7 +80,7 @@ export function cardEl(card, lane, li, s, drag) {
       d = n.filter(x => x.checked).length;
     if (n.length) {
       const bar = el('div', 'progress');
-      bar.style.setProperty('--p', d / n.length);
+      bar.style.setProperty('--p', String(d / n.length));
       bar.title = `${d} of ${n.length} done`;
       node.append(bar);
     }

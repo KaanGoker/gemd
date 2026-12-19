@@ -8,7 +8,7 @@ export const STEPS = 100000, // one evaluation
   DEADLINE_MS = 200; // one view, wall clock
 
 /**
- * @param {any} ctx
+ * @param {EvalContext} ctx
  * @param {number} n units of work about to be done
  */
 export function charge(ctx, n) {
@@ -18,9 +18,9 @@ export function charge(ctx, n) {
   if ((n >= 256 || (++ctx.beat & 127) === 0) && Date.now() > ctx.deadline) throw new TooComplex();
 }
 
-// Give a context its budgets: the view's (kept if set) and a fresh one for this evaluation.
 /**
- * @param {any} ctx
+ * Give a context its budgets: the view's (kept if set) and a fresh one for this evaluation.
+ * @param {EvalContext} ctx
  */
 export function arm(ctx) {
   ctx.total ??= { left: STEPS_TOTAL };
@@ -30,9 +30,9 @@ export function arm(ctx) {
   ctx.tick ??= () => charge(ctx, 1);
 }
 
-// The size a builtin pays for: text length, list length, one for anything else.
 /**
- * @param {any} v
+ * The size a builtin pays for: text length, list length, one for anything else.
+ * @param {BValue} v
  * @returns {number}
  */
 export const sizeOf = v => (typeof v === 'string' || Array.isArray(v) ? v.length : 1);

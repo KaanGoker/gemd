@@ -18,6 +18,7 @@ import { outlinePanel, setOutlineView } from './outline.js';
 import { revealLine, revealAnchor } from './reveal.js';
 import { setHiddenMarks } from './hiddenView.js';
 import { baseResult } from './bases/mount.js';
+import { setMermaidSrc } from './mermaid/load.js';
 
 let view = null,
   mode = null,
@@ -46,6 +47,7 @@ window.addEventListener('message', ({ data: m }) => {
     startReview(text);
     note.title = m.title || '';
     font(m.fontSize);
+    setMermaidSrc(m.mermaid || '');
     folds = m.folds || [];
     setTasksState(m.tasks);
     setSwim(m.swim);
@@ -72,7 +74,7 @@ window.addEventListener('message', ({ data: m }) => {
   } else if (m.type === 'resolved') {
     imageResolved(m.name, m.src);
   } else if (m.type === 'embedded') {
-    embedded(m.name, m.text, !!m.board);
+    embedded(m.name, m.text, !!m.board, !!m.base);
   } else if (m.type === 'pasted') {
     pasted(view, m.name, m.link);
   } else if (m.type === 'insert') {

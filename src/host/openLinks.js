@@ -6,15 +6,16 @@ const vscode = require('vscode');
 const { EXCLUDE, VIEW, abs, appConfig, firstFolder, rel } = require('./workspace.js');
 const { indexed, vaultIndex } = require('./vaultIndex.js');
 const { reveal } = require('./panels.js');
+const { plain } = require('./safeText.js');
 const { splitLink } = require('../core/links.mjs');
 
-// Next to the current note first (relative Markdown links, Notion exports), then Obsidian style:
-// `[[name]]` or `[[folder/name]]` anywhere in the workspace, extension optional for notes, shortest path wins.
-// shortcut: case-sensitive match on Linux, Obsidian is case-insensitive; upgrade if links miss.
 /**
- * @param {any} link
- * @param {any} from
- * @returns {Promise<import("vscode").Uri>}
+ * Next to the current note first (relative Markdown links, Notion exports), then Obsidian style:
+ * `[[name]]` or `[[folder/name]]` anywhere in the workspace, extension optional for notes, shortest path wins.
+ * shortcut: case-sensitive match on Linux, Obsidian is case-insensitive; upgrade if links miss.
+ * @param {string} link
+ * @param {import("vscode").Uri} [from]
+ * @returns {Promise<import("vscode").Uri | undefined>}
  */
 async function resolve(link, from) {
   const src = from && rel(from);
@@ -38,10 +39,10 @@ async function resolve(link, from) {
   return hits.filter(u => u.path.endsWith('/' + target)).sort((a, b) => a.path.length - b.path.length)[0];
 }
 
-// A note in Gemd, at a 0-based line (the line of a link, a heading or a board card) when one is given.
 /**
+ * A note in Gemd, at a 0-based line (the line of a link, a heading or a board card) when one is given.
  * @param {import("vscode").Uri} uri
- * @param {any} line
+ * @param {number} [line]
  * @returns {Promise<void>}
  */
 async function openAt(uri, line) {
@@ -50,9 +51,9 @@ async function openAt(uri, line) {
 }
 
 /**
- * @param {any} link
- * @param {any} from
- * @returns {Promise<string | void>}
+ * @param {string} link
+ * @param {import("vscode").Uri} from
+ * @returns {Promise<unknown>}
  */
 async function openLink(link, from) {
   const sub = splitLink(link)[1];
@@ -61,14 +62,14 @@ async function openLink(link, from) {
   if (!uri) {
     const file = link.split('#')[0].trim();
     if (!file || (path.posix.extname(file) && !file.endsWith('.md')))
-      return vscode.window.showInformationMessage(`No file found for ${link}`);
+      return vscode.window.showInformationMessage(plain(`No file found for ${link}`));
     // Like Obsidian, a link to a missing note creates it; here next to the current note, and only after a yes.
     const name = file.endsWith('.md') ? file : file + '.md';
-    if ((await vscode.window.showInformationMessage(`Create ${name}?`, { modal: true }, 'Create')) !== 'Create') return;
+    if ((await vscode.window.showInformationMessage(`Create ${plain(name)}?`, { modal: true }, 'Create')) !== 'Create') return;
     const src = rel(from);
     const target =
       src == null ? null : V.noteFromLink(file, await firstFolder(V.newNoteFolders(await appConfig(), src)), src);
-    if (src != null && target == null) return vscode.window.showWarningMessage(`${link} points outside the vault.`);
+    if (src != null && target == null) return vscode.window.showWarningMessage(plain(`${link} points outside the vault.`));
     uri = src == null ? vscode.Uri.joinPath(from, '..', name) : abs(target);
     if (src != null) await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..'));
     await vscode.workspace.fs.writeFile(uri, new Uint8Array());

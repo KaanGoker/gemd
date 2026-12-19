@@ -13,11 +13,11 @@ export function apply(text, changes) {
   return text;
 }
 
-// The one change that turns `base` into `next`: the differing middle between a common prefix and suffix.
 /**
- * @param {any} base
- * @param {any} next
- * @returns {{ from: number; to: number; insert: any; }}
+ * The one change that turns `base` into `next`: the differing middle between a common prefix and suffix.
+ * @param {string} base
+ * @param {string} next
+ * @returns {Change}
  */
 export function diffRange(base, next) {
   let a = 0,
@@ -27,17 +27,18 @@ export function diffRange(base, next) {
   return { from: a, to: base.length - b, insert: next.slice(a, next.length - b) };
 }
 
-// Map board edits made on `base` onto `next` (the file after an outside change).
-// Edits outside the changed region shift; an edit inside it returns null (conflict).
 /**
+ * Map board edits made on `base` onto `next` (the file after an outside change).
+ * Edits outside the changed region shift; an edit inside it returns null (conflict).
  * @param {Change[]} changes
- * @param {any} base
- * @param {any} next
- * @returns {any[]}
+ * @param {string} base
+ * @param {string} next
+ * @returns {Change[] | null}
  */
 export function rebase(changes, base, next) {
   const d = diffRange(base, next),
     delta = next.length - base.length;
+  /** @type {Change[]} */
   const out = [];
   for (const c of changes) {
     if (c.to <= d.from) out.push(c);

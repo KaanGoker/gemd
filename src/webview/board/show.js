@@ -10,6 +10,7 @@ import { swimView } from './swimView.js';
 import { boardView } from './boardView.js';
 import { applyFilter } from './lanes.js';
 import { bindRedraw } from './edit.js';
+import { decorateBoard, rememberFocus } from './boardKeys.js';
 
 export function showBoard() {
   if (ui.pending != null) {
@@ -17,6 +18,7 @@ export function showBoard() {
     ui.pending = null;
   }
   closeMenu();
+  rememberFocus();
   const scroll = root.querySelector('.board, .table-view, .tasks-main');
   const pos = scroll ? [scroll.scrollLeft, scroll.scrollTop] : [0, 0];
   root.innerHTML = '';
@@ -37,6 +39,7 @@ export function showBoard() {
   const sc = root.querySelector('.board, .table-view, .tasks-main');
   [sc.scrollLeft, sc.scrollTop] = pos;
   applyFilter();
+  decorateBoard();
 }
 
 bindRedraw(showBoard);

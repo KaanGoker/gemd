@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { cpuMs } from './cpu.mjs';
 import { VaultIndex, makeLink } from '../src/core/vault.mjs';
 import { linkSpans, snippet, mentions, linkItEdit } from '../src/core/navigate.mjs';
 import { searchEntries, rank } from '../src/core/search.mjs';
@@ -113,9 +114,8 @@ test('rank: a short query (1 to 4 letters) matches only at word starts or as one
 test('rank: a 10,000 character repetitive line finishes fast for short and long queries', () => {
   const e = [{ kind: 'card', title: 'a '.repeat(5000), path: 'b.md', line: 0 }, { kind: 'note', title: 'a'.repeat(10000), path: 'c.md', line: 0 }];
   for (const q of ['aaaaaaaaab', 'aaab', 'aab', 'ab']) {
-    const t = performance.now();
-    rank(e, q);
-    assert.ok(performance.now() - t < 50, q + ' took ' + (performance.now() - t));
+    const ms = cpuMs(() => rank(e, q), 50);
+    assert.ok(ms < 50, q + ' took ' + ms);
   }
 });
 
@@ -132,10 +132,10 @@ test('rank: several words all have to match, any order; notes before headings on
 test('rank: limit and speed on 100k entries', () => {
   const e = [];
   for (let i = 0; i < 100000; i++) e.push({ kind: i % 3 ? 'heading' : 'note', title: 'Note number ' + i + ' about topic ' + (i % 97), path: 'f/' + i + '.md', line: 0 });
-  const t = Date.now();
-  const r = rank(e, 'topic 42', 50);
+  let r;
+  const ms = cpuMs(() => { r = rank(e, 'topic 42', 50); }, 800);
   assert.equal(r.length, 50);
-  assert.ok(Date.now() - t < 800, 'took ' + (Date.now() - t));
+  assert.ok(ms < 800, 'took ' + ms);
 });
 
 const FILES = [

@@ -3,8 +3,8 @@
 // that sets a property. Used by the MCP tools and by the Bases view, so both change a note the same way.
 import { Doc } from './doc.mjs';
 
-// The front matter block of a doc: { end } (the closing line), null when there is none, 'open' when never closed.
 /**
+ * The front matter block of a doc: { end } (the closing line), null when there is none, 'open' when never closed.
  * @param {{ ls: string[] }} doc
  * @returns {{ end: number } | null | 'open'}
  */
@@ -14,10 +14,10 @@ export function frontMatter(doc) {
   return 'open';
 }
 
-const KEY = /^([A-Za-z0-9_][^:#]*?)\s*:(\s.*|)$/;
+const KEY = /^([A-Za-z0-9_][^:#]*):(\s.*|)$/;
 
-// Top-level keys of the front matter: { key, start, end (exclusive line), inline, rest (lines below) }.
 /**
+ * Top-level keys of the front matter: { key, start, end (exclusive line), inline, rest (lines below) }.
  * @param {{ ls: string[] }} doc
  * @param {{ end: number }} fm
  * @returns {{ key: string, start: number, end: number, inline: string, rest: string[] }[]}
@@ -30,7 +30,7 @@ export function entries(doc, fm) {
     let e = i + 1;
     while (e < fm.end && !KEY.exec(doc.ls[e]) && !doc.ls[e].startsWith('#')) e++;
     while (e > i + 1 && doc.ls[e - 1].trim() === '') e--;
-    out.push({ key: m[1], start: i, end: e, inline: m[2].trim(), rest: doc.ls.slice(i + 1, e) });
+    out.push({ key: m[1].trimEnd(), start: i, end: e, inline: m[2].trim(), rest: doc.ls.slice(i + 1, e) });
     i = e - 1;
   }
   return out;
@@ -41,9 +41,9 @@ const dropComment = s => {
   if (q === '"' || q === "'") {
     let i = 1;
     while (i < s.length && (s[i] !== q || (q === '"' && s[i - 1] === '\\'))) i++;
-    return s.slice(0, i + 1) + s.slice(i + 1).replace(/\s+#.*$/, '');
+    return s.slice(0, i + 1) + s.slice(i + 1).replace(/(?<!\s)\s+#.*$/, '');
   }
-  return s.replace(/\s+#.*$/, '');
+  return s.replace(/(?<!\s)\s+#.*$/, '');
 };
 
 function scalar(s) {
@@ -85,7 +85,7 @@ function splitFlow(s) {
 
 /**
  * @param {{ inline: string, rest: string[] }} e
- * @returns {any}
+ * @returns {PropValue}
  */
 export function valueOf(e) {
   const inline = dropComment(e.inline);
@@ -97,17 +97,28 @@ export function valueOf(e) {
   return [inline, ...e.rest].join('\n').trim();
 }
 
-// The properties of a note's text (empty when it has no front matter).
 /**
+ * Add a key read from a file, the first one wins; `constructor` or `__proto__` is a key like any other.
+ * @param {object} target
+ * @param {string} key
+ * @param {() => PropValue} value
+ */
+export const addOwn = (target, key, value) => {
+  if (!Object.hasOwn(target, key))
+    Object.defineProperty(target, key, { value: value(), enumerable: true, writable: true, configurable: true });
+};
+
+/**
+ * The properties of a note's text (empty when it has no front matter).
  * @param {string} text
- * @returns {Record<string, any>}
+ * @returns {Record<string, PropValue>}
  */
 export function readProperties(text) {
   const doc = new Doc(text),
     fm = frontMatter(doc),
-    props = {};
+    props = /** @type {Record<string, PropValue>} */ ({});
   if (!fm || fm === 'open') return props;
-  for (const e of entries(doc, fm)) if (!(e.key in props)) props[e.key] = valueOf(e);
+  for (const e of entries(doc, fm)) addOwn(props, e.key, () => valueOf(e));
   return props;
 }
 
@@ -125,39 +136,95 @@ function out(v) {
   return String(v);
 }
 
+// One scalar as it is written in a front matter line (quoted only when plain text would read differently).
+export { out as yamlScalar };
+
 /**
- * @param {any} v
- * @returns {boolean}
+ * @param {unknown} v
+ * @returns {v is PropScalar}
  */
-export const okScalar = v =>
+const okScalar = v =>
   v === null ||
   typeof v === 'boolean' ||
   (typeof v === 'number' && Number.isFinite(v)) ||
   (typeof v === 'string' && !/[\n\r]/.test(v));
 
 /**
- * @param {any} key
- * @returns {boolean}
+ * No line breaks or control characters of any kind (\r, U+2028 and U+2029 included): a key is one line.
+ * @param {unknown} key
+ * @returns {key is string}
  */
-// No line breaks or control characters of any kind (\r, U+2028 and U+2029 included): a key is one line.
 export const okKey = key =>
   typeof key === 'string' && /^[A-Za-z0-9_][^:#\u2028\u2029]*$/.test(key) && key === key.trim() &&
   ![...key].some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
 
 /**
- * @param {any} value
- * @returns {boolean}
+ * @param {unknown} value
+ * @returns {value is PropValue}
  */
 export const okValue = value =>
   value !== undefined &&
   (Array.isArray(value) ? value.every(v => okScalar(v) && v !== null) : okScalar(value));
 
-// The edit that sets `key` to `value` in `d` (front matter intact except that one entry): { change } with offsets into
-// d.text, or { change: null } when the value is already there. The caller checked okKey and okValue.
 /**
+ * The change that turns a written list into `value` and leaves the items that stay as they are: their quotes, indent
+ * and comments. Null when the list is not plain (nested items, text that runs over lines); then it is written new.
+ * @param {Doc} d
+ * @param {{ start: number, end: number, inline: string, rest: string[] }} hit
+ * @param {PropValue[]} value
+ * @returns {{ from: number, to: number, insert: string } | null}
+ */
+function listChange(d, hit, value) {
+  /** @type {(a: unknown, b: unknown) => boolean} */
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    inline = dropComment(hit.inline);
+  if (!hit.rest.length && inline.startsWith('[') && inline.endsWith(']')) {
+    const old = splitFlow(inline.slice(1, -1)).map(s => s.trim()),
+      texts = value.map(v => old.find(s => same(scalar(s), v)) ?? out(v));
+    if (texts.some(t => !/^["']/.test(t) && /[,[\]{}]/.test(t))) return null;
+    const from = d.starts[hit.start] + d.ls[hit.start].indexOf('[');
+    return { from, to: from + inline.length, insert: `[${texts.join(', ')}]` };
+  }
+  if (inline || !hit.rest.every(l => /^\s*(- |#|$)/.test(l))) return null;
+  const ITEM = /^\s*- /,
+    item = /** @param {string} l */ l => (ITEM.test(l) ? scalar(dropComment(l.replace(ITEM, ''))) : undefined),
+    lines = hit.rest,
+    at = lines.flatMap((l, i) => (item(l) === undefined ? [] : [i])),
+    n = value.length;
+  if (!at.length) return null;
+  // Items that are the same from the top and from the bottom stay; only what lies between is written.
+  let top = 0,
+    end = 0;
+  while (top < at.length && top < n && same(item(lines[at[top]]), value[top])) top++;
+  const most = Math.min(at.length, n) - top;
+  while (end < most && same(item(lines[at[at.length - 1 - end]]), value[n - 1 - end])) end++;
+  const indent = /^\s*/.exec(lines[at[0]])[0],
+    kept = at.slice(top, at.length - end),
+    written = value.slice(top, n - end).map(v => {
+      const stays = kept.find(i => same(item(lines[i]), v));
+      if (stays === undefined) return `${indent}- ${out(v)}`;
+      // A comment on its own line goes with the item below it.
+      let lead = stays;
+      while (lead > kept[0] && item(lines[lead - 1]) === undefined) lead--;
+      return lines.slice(lead, stays + 1).join('\n');
+    });
+  const first = hit.start + 1;
+  if (!kept.length) {
+    // Only new items: after the last one that stayed on top, else before the first.
+    const pos = top ? d.next(first + at[top - 1]) : d.starts[first + at[0]];
+    return { from: pos, to: pos, insert: written.map(l => l + '\n').join('') };
+  }
+  const to = first + kept[kept.length - 1];
+  if (!written.length) return { from: d.starts[first + kept[0]], to: d.next(to), insert: '' };
+  return { from: d.starts[first + kept[0]], to: d.starts[to] + d.ls[to].length, insert: written.join('\n') };
+}
+
+/**
+ * The edit that sets `key` to `value` in `d` (front matter intact except that one entry): `change` with offsets into
+ * d.text, or null when the value is already there. The caller checked okKey and okValue.
  * @param {Doc} d
  * @param {string} key
- * @param {any} value
+ * @param {PropValue} value
  * @returns {{ change: { from: number, to: number, insert: string } | null, created: boolean }}
  */
 export function propertyChange(d, key, value) {
@@ -177,6 +244,8 @@ export function propertyChange(d, key, value) {
     return { created: false, change: { from: d.next(k), to: d.next(k), insert: asLines.join('\n') + '\n' } };
   }
   if (JSON.stringify(valueOf(hit)) === JSON.stringify(value)) return { created: false, change: null };
+  const inList = isList && value.length ? listChange(d, hit, value) : null;
+  if (inList) return { created: false, change: inList };
   const line = d.ls[hit.start];
   if (!isList && hit.end === hit.start + 1) {
     const colon = line.indexOf(':'),

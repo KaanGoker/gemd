@@ -4,13 +4,14 @@ import { titleOf } from './navigate.mjs';
 import { headings } from './headings.mjs';
 import { isKanban, parse, withoutDate } from './kanbanModel.mjs';
 
-// What the vault search can find in one note: the note itself, its headings and, for a Kanban board, its cards.
 /**
+ * What the vault search can find in one note: the note itself, its headings and, for a Kanban board, its cards.
  * @param {string} path
  * @param {string} text
- * @returns {{ kind: string; title: any; path: any; line: number; }[]}
+ * @returns {SearchEntry[]}
  */
 export function searchEntries(path, text) {
+  /** @type {SearchEntry[]} */
   const out = [{ kind: 'note', title: titleOf(path), path, line: 0 }];
   for (const h of headings(text)) out.push({ kind: 'heading', title: h.text, path, line: h.line - 1 });
   if (isKanban(text)) {
@@ -98,18 +99,19 @@ function score(hay, q) {
   return Math.max(s - hay.length * 0.1, 0.5);
 }
 
-// Fuzzy search: every word of the query has to match the title (letters in order, best when together and at word
-// starts; a word of 1 to 4 letters only as one piece or at word starts) or, weaker, the path. The lowercase forms are
-// cached on the entries.
 /**
- * @param {any} entries
+ * Fuzzy search: every word of the query has to match the title (letters in order, best when together and at word
+ * starts; a word of 1 to 4 letters only as one piece or at word starts) or, weaker, the path. The lowercase forms are
+ * cached on the entries.
+ * @param {SearchEntry[]} entries
  * @param {string} query
  * @param {number} [limit=50]
- * @returns {any[]}
+ * @returns {SearchEntry[]}
  */
 export function rank(entries, query, limit = 50) {
   const qs = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!qs.length) return entries.slice(0, limit);
+  /** @type {[number, SearchEntry][]} */
   const hits = [];
   for (const e of entries) {
     const t = (e._t ??= e.title.toLowerCase());

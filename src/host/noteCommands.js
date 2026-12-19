@@ -18,14 +18,15 @@ const {
 } = require('./workspace.js');
 const { vaultIndex } = require('./vaultIndex.js');
 const { panels } = require('./panels.js');
+const { plain } = require('./safeText.js');
 
 const BOARD =
   '---\n\nkanban-plugin: board\n\n---\n\n## To Do\n\n\n\n%% kanban:settings\n```\n{"kanban-plugin":"board"}\n```\n%%\n';
 
-// Like Obsidian: `Untitled.md`, `Untitled 1.md`, ... in `dir`; an existing note of that exact name just opens.
 /**
- * @param {any} dir
- * @param {any} name
+ * Like Obsidian: `Untitled.md`, `Untitled 1.md`, ... in `dir`; an existing note of that exact name just opens.
+ * @param {import("vscode").Uri} dir
+ * @param {string} name
  * @param {string} [body='']
  * @param {boolean} [number=false]
  * @returns {Promise<void>}
@@ -38,7 +39,7 @@ async function createNote(dir, name, body = '', number = false) {
 }
 
 /**
- * @param {any} board
+ * @param {boolean} board a Kanban board instead of a note
  * @returns {Promise<void>}
  */
 async function newNote(board) {
@@ -55,9 +56,9 @@ async function newNote(board) {
   await createNote(folder ? abs(folder) : root, name.trim().replace(/\.md$/i, ''), board ? BOARD : '', true);
 }
 
-// The core Daily notes plugin: today's note from `.obsidian/daily-notes.json` (folder, moment format, template), made
-// when missing.
 /**
+ * The core Daily notes plugin: today's note from `.obsidian/daily-notes.json` (folder, moment format, template), made
+ * when missing.
  * @returns {Promise<string>}
  */
 async function openToday() {
@@ -72,7 +73,7 @@ async function openToday() {
   const { folders, name, template } = day;
   const folder = await firstFolder(folders);
   if (folders.length === 1 && folder !== folders[0])
-    return vscode.window.showWarningMessage(`Daily notes folder "${daily.folder}" does not exist.`);
+    return vscode.window.showWarningMessage(plain(`Daily notes folder "${daily.folder}" does not exist.`));
   const ix = await vaultIndex(),
     p = (folder ? folder + '/' : '') + name + '.md';
   const uri = abs(ix.get(p) || p);
@@ -82,7 +83,7 @@ async function openToday() {
       try {
         body = D.fillTemplate(await readText(abs(ix.get(template) || template)), { title: name }, {}, now);
       } catch {
-        return vscode.window.showWarningMessage(`Daily note template "${template}" not found.`);
+        return vscode.window.showWarningMessage(plain(`Daily note template "${template}" not found.`));
       }
     }
     await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(uri, '..'));
@@ -92,17 +93,19 @@ async function openToday() {
   await vscode.commands.executeCommand('vscode.openWith', uri, VIEW);
 }
 
-// The core Templates plugin: pick a note in the template folder of `.obsidian/templates.json` and insert it at the
-// cursor, with `{{title}}`, `{{date}}` and `{{time}}` filled in.
 /**
+ * The core Templates plugin: pick a note in the template folder of `.obsidian/templates.json` and insert it at the
+ * cursor, with `{{title}}`, `{{date}}` and `{{time}}` filled in.
  * @returns {Promise<string>}
  */
 async function insertTemplate() {
   const target = activeUri();
   if (!vaultRoot() || !target || !/\.md$/i.test(target.path))
     return vscode.window.showInformationMessage('Open a note in a vault first.');
-  const cfg = await readJson('.obsidian/templates.json'),
-    folder = V.inVault(cfg.folder);
+  const cfg = /** @type {{ folder?: string, dateFormat?: string, timeFormat?: string }} */ (
+    await readJson('.obsidian/templates.json')
+  );
+  const folder = V.inVault(cfg.folder);
   if (folder == null)
     return vscode.window.showWarningMessage('The template folder in .obsidian/templates.json is outside the vault.');
   if (!folder)
@@ -120,11 +123,11 @@ async function insertTemplate() {
       description: path.posix.dirname(p.slice(lo.length)).replace(/^\.$/, ''),
       p,
     }));
-  if (!items.length) return vscode.window.showInformationMessage(`No templates in ${folder}.`);
+  if (!items.length) return vscode.window.showInformationMessage(plain(`No templates in ${folder}.`));
   const pick = await vscode.window.showQuickPick(items, { placeHolder: 'Insert template' });
   if (!pick) return;
   const text = D.fillTemplate(
-    await readText(abs(/** @type {any} */ (pick).p)),
+    await readText(abs(pick.p)),
     { title: path.posix.basename(target.path, '.md') },
     cfg,
   );

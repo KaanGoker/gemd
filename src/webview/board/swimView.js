@@ -9,12 +9,12 @@ import { follow, text } from '../shared.js';
 import { cardEl } from './card.js';
 import { inputIn } from './editors.js';
 
-// Swim lanes: the lists stay columns and every tag gets a row; a card sits in the row of its first tag (No tag: none).
-// Dropping a card in another list moves it, in another row gives it that row's tag as its first tag.
 /**
+ * Swim lanes: the lists stay columns and every tag gets a row; a card sits in the row of its first tag (No tag: none).
+ * Dropping a card in another list moves it, in another row gives it that row's tag as its first tag.
  * @param {Lane[]} lanes
- * @param {any} s
- * @returns {any}
+ * @param {KanbanSettings} s
+ * @returns {HTMLElement}
  */
 export function swimView(lanes, s) {
   const wrap = el('div', 'board swimboard'),
@@ -56,6 +56,7 @@ export function swimView(lanes, s) {
     lanes.forEach((lane, li) => {
       const cell = el('div', 'swim-cell'),
         list = el('div', 'cards');
+      /** @type {Pick<Drag, 'v' | 'drop'>} */
       const proxy = {
         get v() {
           return shared.v;
@@ -87,7 +88,7 @@ export function swimView(lanes, s) {
         }
       };
       cell.ondragleave = e => {
-        if (!cell.contains(e.relatedTarget)) cell.classList.remove('over');
+        if (!cell.contains(/** @type {Node | null} */ (e.relatedTarget))) cell.classList.remove('over');
       };
       cell.ondrop = e => {
         e.preventDefault();
@@ -99,7 +100,7 @@ export function swimView(lanes, s) {
   }
   wrap.append(grid);
   wrap.onclick = e => {
-    const a = e.target.closest('a[data-target],a[data-href]');
+    const a = /** @type {Element} */ (e.target).closest('a[data-target],a[data-href]');
     if (a) follow(a);
   };
   return wrap;

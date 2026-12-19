@@ -13,8 +13,8 @@ import { inputIn } from './editors.js';
 
 /**
  * @param {Lane[]} lanes
- * @param {any} s
- * @returns {any}
+ * @param {KanbanSettings} s
+ * @returns {HTMLElement}
  */
 export function tasksView(lanes, s) {
   const wrap = el('div', 'tasks-view');
@@ -40,6 +40,7 @@ export function tasksView(lanes, s) {
   const top = Math.min(...lanes.map(l => l.level));
   const inFolded = l => !!l.parent && (tasks.folded.has(l.parent.title) || inFolded(l.parent));
   // One drag for the whole view: a task ({card}) or a list with its sublists ({lane, li}), from a box or the sidebar.
+  /** @type {Drag} */
   const drag = { v: null, zone: 'into' };
   lanes.forEach((lane, li) => {
     if (tasks.listsOpen && !inFolded(lane)) side.append(listRow(lane, li));
@@ -122,7 +123,7 @@ export function tasksView(lanes, s) {
   if (!tasks.sideOpen) side.replaceChildren(toggle);
   wrap.append(main, side);
   wrap.onclick = e => {
-    const a = e.target.closest('a[data-target],a[data-href]');
+    const a = /** @type {Element} */ (e.target).closest('a[data-target],a[data-href]');
     if (a) follow(a);
   };
   return wrap;

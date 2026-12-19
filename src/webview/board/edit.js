@@ -9,7 +9,7 @@ import { ownEdit } from '../review.js';
 // show.js registers the board's own redraw here, so the edit code never imports the views.
 let draw = () => {};
 /**
- * @param {any} fn
+ * @param {() => void} fn
  */
 export const bindRedraw = fn => {
   draw = fn;
@@ -51,15 +51,15 @@ function sendOffsets(s, changes, own = true) {
  */
 export const edit = changes => sendOffsets(text, changes);
 
-// An edit that is not the user's own typing (Revert of an outside change): the review baseline stays.
 /**
+ * An edit that is not the user's own typing (Revert of an outside change): the review baseline stays.
  * @param {Change[]} changes
  */
 export const editText = changes => sendOffsets(text, changes, false);
 
-// A change from outside; while a card, list name or date is being typed it waits, see sendOffsets.
 /**
- * @param {any} next
+ * A change from outside; while a card, list name or date is being typed it waits, see sendOffsets.
+ * @param {string} next
  */
 export function updateBoard(next) {
   if (root.querySelector('textarea, .lane-edit') || document.querySelector('.datepick')) {

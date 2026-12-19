@@ -32,8 +32,8 @@ export class Img extends WidgetType {
 }
 
 /**
- * @param {any} name
- * @param {any} src
+ * @param {string} name
+ * @param {string} src the address the webview loads it from, '' when the file is missing
  */
 export function imageResolved(name, src) {
   images.set(name, src);

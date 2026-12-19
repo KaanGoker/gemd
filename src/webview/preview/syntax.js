@@ -9,8 +9,8 @@ export const IMG = /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i;
 export const CODE = new Set(['FencedCode', 'CodeBlock']);
 
 /**
- * @param {any} doc
- * @returns {any}
+ * @param {import("@codemirror/state").Text} doc
+ * @returns {number}
  */
 export function frontMatterEnd(doc) {
   if (doc.line(1).text !== '---') return 0;

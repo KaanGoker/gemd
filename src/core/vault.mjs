@@ -22,10 +22,10 @@ const decode = s => {
   }
 };
 
-// A path from a link or an .obsidian setting as a vault path, or null when it would leave the vault:
-// `.` and `..` resolved without going above the root, no drive letters, UNC paths or NUL. A leading `/` is the vault
-// root, as in Obsidian.
 /**
+ * A path from a link or an .obsidian setting as a vault path, or null when it would leave the vault:
+ * `.` and `..` resolved without going above the root, no drive letters, UNC paths or NUL. A leading `/` is the vault
+ * root, as in Obsidian.
  * @param {string} p
  * @returns {string}
  */
@@ -123,8 +123,8 @@ function dests(ix, link, source) {
   return near.sort(by).concat(far.sort(by));
 }
 
-// The file `[[link]]` opens from `source`, or null. `Note#Heading`, `Note#^block` and `Note|alias` open `Note`.
 /**
+ * The file `[[link]]` opens from `source`, or null. `Note#Heading`, `Note#^block` and `Note|alias` open `Note`.
  * @param {import("./vault.mjs").VaultIndex} ix
  * @param {string} link
  * @param {string} [source='']
@@ -137,8 +137,8 @@ export function resolve(ix, link, source = '') {
   return dests(ix, p.trim(), source)[0] || null;
 }
 
-// Obsidian's fileToLinktext: the path part of a new link to `target` from `source` under `newLinkFormat`.
 /**
+ * Obsidian's fileToLinktext: the path part of a new link to `target` from `source` under `newLinkFormat`.
  * @param {import("./vault.mjs").VaultIndex} ix
  * @param {string} target
  * @param {string} source
@@ -167,13 +167,13 @@ export function linkPath(ix, target, source, format = 'shortest', omitMd = true)
 // eslint-disable-next-line no-control-regex
 const encode = s => s.replace(/[\\\x00\x08\x0B\x0C\x0E-\x1F ]/g, encodeURIComponent);
 
-// Obsidian's generateMarkdownLink: `[[path#sub|alias]]`, or `[Name](path.md#sub)` with `useMarkdownLinks`; `!` in front
-// for an embed.
 /**
+ * Obsidian's generateMarkdownLink: `[[path#sub|alias]]`, or `[Name](path.md#sub)` with `useMarkdownLinks`; `!` in front
+ * for an embed.
  * @param {import("./vault.mjs").VaultIndex} ix
  * @param {string} target
  * @param {string} source
- * @param {{ format?: any, markdown?: any, sub?: any, alias?: any, embed?: any }} [options]
+ * @param {{ format?: string, markdown?: boolean, sub?: string, alias?: string, embed?: boolean }} [options]
  * @returns {string}
  */
 export function makeLink(ix, target, source, { format, markdown = false, sub = '', alias = '', embed = false } = {}) {
@@ -191,13 +191,14 @@ export function makeLink(ix, target, source, { format, markdown = false, sub = '
   return (embed ? '!' : '') + out;
 }
 
-// Every internal link in a text: wikilinks and embeds, and Markdown links that are not URLs.
-// `path` is the file part (decoded for Markdown links), `from`/`to` the span of that part as written.
 /**
+ * Every internal link in a text: wikilinks and embeds, and Markdown links that are not URLs.
+ * `path` is the file part (decoded for Markdown links), `from`/`to` the span of that part as written.
  * @param {string} text
- * @returns {{ md: boolean; embed: boolean; path: any; raw: any; from: any; to: any; index: any; }[]}
+ * @returns {LinkTarget[]}
  */
 export function linkTargets(text) {
+  /** @type {LinkTarget[]} */
   const out = [];
   for (const m of text.matchAll(/!?\[\[([^[\]\n]+?)\]\]/g)) {
     const inner = m[1],
@@ -208,7 +209,9 @@ export function linkTargets(text) {
       from = m.index + m[0].indexOf('[[') + 2;
     out.push({ md: false, embed: m[0][0] === '!', path: raw.trim(), raw, from, to: from + raw.length, index: m.index });
   }
-  for (const m of text.matchAll(/!?\[[^\]\n]*\]\(([^)\n]*)\)/g)) {
+  const wikis = out.length; // in order, so one pointer finds the wikilink around a Markdown link
+  let w = 0;
+  for (const m of text.matchAll(/!?\[[^[\]\n]*\]\(((?:[^)\n\]]|\](?!\())*)\)/g)) {
     let url = m[1],
       from = m.index + m[0].length - 1 - url.length;
     if (url.startsWith('<') && url.endsWith('>')) {
@@ -218,7 +221,8 @@ export function linkTargets(text) {
     if (/^[a-z][\w+.-]*:/i.test(url)) continue;
     const h = url.indexOf('#'),
       raw = h < 0 ? url : url.slice(0, h);
-    if (out.some(w => !w.md && m.index >= w.index && m.index < w.to)) continue;
+    while (w < wikis && out[w].to <= m.index) w++;
+    if (w < wikis && out[w].index <= m.index) continue;
     out.push({
       md: true,
       embed: m[0][0] === '!',
@@ -232,18 +236,18 @@ export function linkTargets(text) {
   return out.sort((a, b) => a.from - b.from);
 }
 
-// Like Obsidian's link update on rename or move: links that meant a moved file (or that sit in a moved note)
-// and no longer find it get a new path under `newLinkFormat`; each keeps its style, heading, block and alias.
-// `moved` maps old vault paths to new ones. Returns [text, count, edits] with edits as {from, to, insert} offsets in
-// `text`.
 /**
+ * Like Obsidian's link update on rename or move: links that meant a moved file (or that sit in a moved note)
+ * and no longer find it get a new path under `newLinkFormat`; each keeps its style, heading, block and alias.
+ * `moved` maps old vault paths to new ones. Returns [text, count, edits] with edits as {from, to, insert} offsets in
+ * `text`.
  * @param {string} text
  * @param {string} srcOld
  * @param {string} srcNew
- * @param {any} before
- * @param {any} after
+ * @param {VaultIndex} before
+ * @param {VaultIndex} after
  * @param {Map<string, string>} moved
- * @param {{ format?: any }} [options]
+ * @param {{ format?: string }} [options]
  * @returns {[string, number, Change[]]}
  */
 export function relink(text, srcOld, srcNew, before, after, moved, { format = 'shortest' } = {}) {
@@ -258,7 +262,9 @@ export function relink(text, srcOld, srcNew, before, after, moved, { format = 's
     if (!was || (!moved.has(was) && srcOld === srcNew)) continue;
     const now = moved.get(was) || was;
     if (resolve(after, l.path, srcNew) === now) continue;
-    const p = linkPath(after, now, srcNew, format, !l.md && !/\.md$/i.test(l.path)),
+    // A Markdown link written as a path from its note stays one, so it also works on GitHub and in other viewers.
+    const asPath = l.md && inVault(`${dir(srcOld)}/${l.path}`) === was,
+      p = linkPath(after, now, srcNew, asPath ? 'relative' : format, !l.md && !/\.md$/i.test(l.path)),
       insert = l.md ? encode(p) : p;
     out += text.slice(last, l.from) + insert;
     last = l.to;
@@ -267,12 +273,12 @@ export function relink(text, srcOld, srcNew, before, after, moved, { format = 's
   return [out + text.slice(last), edits.length, edits];
 }
 
-// Folders for a new note under `newFileLocation`, best first; the host takes the first that exists (`` is the root).
-// A folder setting that leaves the vault is ignored.
 /**
- * @param {Record<string, any>} app
+ * Folders for a new note under `newFileLocation`, best first; the host takes the first that exists (`` is the root).
+ * A folder setting that leaves the vault is ignored.
+ * @param {{ newFileLocation?: string, newFileFolderPath?: string }} app
  * @param {string} [source='']
- * @returns {any[]}
+ * @returns {string[]}
  */
 export function newNoteFolders(app, source = '') {
   if (app.newFileLocation === 'folder')
@@ -281,9 +287,9 @@ export function newNoteFolders(app, source = '') {
   return [''];
 }
 
-// Where a click on a link to a missing note creates it: in `folder`, or at the link's own path from the vault root
-// (`./` and `../` from the source's folder). Null when that would leave the vault.
 /**
+ * Where a click on a link to a missing note creates it: in `folder`, or at the link's own path from the vault root
+ * (`./` and `../` from the source's folder). Null when that would leave the vault.
  * @param {string} link
  * @param {string} folder
  * @param {string} [source='']

@@ -10,8 +10,8 @@ export const readingMode = new Compartment();
 const READING = [EditorState.readOnly.of(true), EditorView.editable.of(false)];
 
 /**
- * @param {any} state
- * @returns {any}
+ * @param {import("@codemirror/state").EditorState} state
+ * @returns {boolean}
  */
 export const reading = state => state.facet(EditorState.readOnly);
 

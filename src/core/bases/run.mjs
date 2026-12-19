@@ -11,9 +11,12 @@ import { noteFinder } from './note.mjs';
  * @typedef {import('./note.mjs').BaseNote} BaseNote
  * @typedef {import('./parse.mjs').Base} Base
  * @typedef {{ id: string, label: string, key: string | null }} Column
- * @typedef {{ path: string, title: string, cells: import('./cells.mjs').Cell[], raw: any[],
+ * @typedef {{ path: string, title: string, cells: import('./cells.mjs').Cell[], raw: PropValue[],
  *   image?: { kind: string, value: string } | null }} Row
  * @typedef {{ label: string | null, rows: Row[] }} Group
+ * @typedef {{ views: { name: string, type: string }[], view: number, type: 'cards' | 'table', columns: Column[],
+ *   groups: Group[], total: number, shown: number, sort: { id: string, dir: 'ASC' | 'DESC' } | null,
+ *   cardSize: number | null, imageFit: string | null, imageAspectRatio: number | null, warnings: string[] }} BaseResult
  */
 
 // One filter: a string expression, or { and | or | not: [...] }. An unsupported expression is noted and counts as true.
@@ -73,13 +76,13 @@ function columnsOf(view, rows) {
  *   now?: number, deadlineMs?: number }} RunOptions
  */
 
-// The result of one view of `base`: columns, rows (grouped), warnings. `opts.sort` is the view-only sort a header
-// click sets; it replaces the view's own sort and never touches the base.
 /**
+ * The result of one view of `base`: columns, rows (grouped), warnings. `opts.sort` is the view-only sort a header
+ * click sets; it replaces the view's own sort and never touches the base.
  * @param {Base} base
  * @param {BaseNote[]} notes
  * @param {RunOptions} [opts]
- * @returns {any}
+ * @returns {BaseResult}
  */
 export function runBase(base, notes, opts = {}) {
   const now = opts.now ?? Date.now(),

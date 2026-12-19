@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.2.0
+
+- Properties form: the front matter of a note shows as a compact table at the top, with editors for text, numbers, checkboxes, dates and lists (chips). Edit in place, add or remove a property. Each edit changes one line of the YAML; comments and order stay. The source button shows the YAML. YAML the form cannot show, or YAML with hidden characters, stays as source, and a note counts any lines the form leaves out.
+- Foldable callouts: `> [!note]-` starts closed and `> [!note]+` starts open, with an arrow on the title line. The state is only in your view. A closed callout whose hidden part holds hidden characters shows a warning mark.
+- Footnotes: `[^1]` is a superscript link with a hover preview, definitions get a number and an arrow back, and clicking jumps both ways. Inline `^[text]` notes work too.
+- Mermaid: a `mermaid` code block draws as a diagram in live preview and reading view, in strict mode and in your light or dark theme. The diagram library (about 2.5 MB) loads only when a note has such a block. A broken diagram shows its source and the error.
+- Keyboard on boards: arrow keys move between cards and lists, Enter edits, Space ticks, Ctrl+arrows move the card, `n` adds a card, Delete asks first. Cards and lists have a focus ring and ARIA labels. Works in the board, swim lane and tasks views.
+- Embeds: `![[File.base]]` and `![[File.base#View]]` draw a base inside a note. An embedded note updates live when the note changes, saved or not.
+- Every widget that replaces text falls back to the source when that text holds hidden characters and the hidden text warning is on.
+- The "What's new" tour is now "What's new in Gemd 2.2", with a step and a demo note for each new feature.
+- Security review of the whole extension. Text from a vault can no longer put a command link in a notification, and notes built to be slow no longer freeze VS Code.
+- Works in Restricted Mode with limits: no web images and no MCP server until you trust the folder.
+- Agent approvals: the waiting edits are readable by your user only, the diff is always whole (an edit too large to show is refused), and a vault's settings cannot switch your approval off.
+- MCP edits check the path again at the moment of writing, refuse files that are not UTF-8 text, and never replace a Kanban board whole.
+- KaTeX 0.19.1.
+- The MCP server tells an agent when a note or board it reads has hidden characters, keeps dot folders closed on every path, and marks the tools that replace text as such.
+- Agent tools, after a test with real agents: `set_card_done` ticks subtasks, `set_property` keeps the comments of list items that stay, and `list_tasks` finds cards nested under a day list, reads `📅`, `[due:: ]` and `due` dates and says how many tasks have none.
+- Renaming a note keeps a Markdown link that is written as a path a path, so it also works outside Obsidian.
+- Rewritten README, with guides for the MCP server, the architecture and contributing.
+
 ## 2.1.0
 
 - Bases: a `.base` file opens as a table or as cards, built live from the properties of your notes. Open it with Open in Gemd (Explorer menu or editor title); Open Notes with Gemd now also covers `*.base`.

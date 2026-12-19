@@ -7,12 +7,31 @@ const { mcpSetup, setupDoc } = require('../mcp/setup.mjs');
 // older hosts and Cursor have no vscode.lm.registerMcpServerDefinitionProvider, so there the copy command is the way.
 const mcpScript = ctx => vscode.Uri.joinPath(ctx.extensionUri, 'dist', 'mcp.js').fsPath;
 
+// On when the user or the workspace asks for it: the settings file of a vault can add the approval, not take it away.
+const approveWrites = () => {
+  const cfg = vscode.workspace.getConfiguration('gemd'),
+    key = 'mcp.approveWrites';
+  return !!cfg.get(key, false) || cfg.inspect(key)?.globalValue === true;
+};
+
+/**
+ * @typedef {new (label: string, command: string, args: string[], env: Record<string, string>, version?: string)
+ *   => object} StdioDefinition
+ */
+
+/**
+ * @typedef {object} McpApi The parts of the VS Code API for MCP servers that the typings of 1.90 do not have.
+ * @property {{ registerMcpServerDefinitionProvider?: (id: string, provider: object) => import("vscode").Disposable }}
+ *   [lm]
+ * @property {StdioDefinition} [McpStdioServerDefinition]
+ */
+
 /**
  * @param {import("vscode").ExtensionContext} ctx
  */
 function registerMcp(ctx) {
   // These two arrived after the VS Code version the typings follow.
-  const api = /** @type {any} */ (vscode);
+  const api = /** @type {McpApi} */ (/** @type {unknown} */ (vscode));
   if (
     typeof api.lm?.registerMcpServerDefinitionProvider !== 'function' ||
     typeof api.McpStdioServerDefinition !== 'function'
@@ -21,6 +40,7 @@ function registerMcp(ctx) {
   const changed = new vscode.EventEmitter();
   ctx.subscriptions.push(
     changed,
+    vscode.workspace.onDidGrantWorkspaceTrust(() => changed.fire()),
     vscode.workspace.onDidChangeWorkspaceFolders(() => changed.fire()),
     vscode.workspace.onDidChangeConfiguration(e => {
       if (e.affectsConfiguration('gemd.mcp.approveWrites')) changed.fire();
@@ -28,7 +48,7 @@ function registerMcp(ctx) {
     api.lm.registerMcpServerDefinitionProvider('gemd.vault', {
       onDidChangeMcpServerDefinitions: changed.event,
       provideMcpServerDefinitions: () =>
-        (vscode.workspace.workspaceFolders || [])
+        (vscode.workspace.isTrusted === false ? [] : vscode.workspace.workspaceFolders || [])
           .filter(f => f.uri.scheme === 'file')
           .slice(0, 1)
           .map(
@@ -41,7 +61,7 @@ function registerMcp(ctx) {
                 [
                   mcpScript(ctx),
                   f.uri.fsPath,
-                  ...(vscode.workspace.getConfiguration('gemd').get('mcp.approveWrites', false) ? ['--approve'] : []),
+                  ...(approveWrites() ? ['--approve'] : []),
                 ],
                 { ELECTRON_RUN_AS_NODE: '1' },
                 ctx.extension?.packageJSON?.version,

@@ -27,7 +27,7 @@ export default [
   { files: ['src/core/**/*.mjs', 'src/mcp/**/*.mjs'], languageOptions: { sourceType: 'module', globals: globals.node } },
   // Tests keep their compact one-line style; the line length rule is for the code under src.
   {
-    files: ['test/**/*.mjs', '*.mjs'],
+    files: ['test/**/*.mjs', 'scripts/**/*.mjs', '*.mjs'],
     languageOptions: { sourceType: 'module', globals: globals.node },
     rules: { 'max-len': 'off' },
   },

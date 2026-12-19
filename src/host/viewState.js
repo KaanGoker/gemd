@@ -9,11 +9,11 @@ const fontSize = () => vscode.workspace.getConfiguration('gemd').get('fontSize',
 
 const stateOf = (ctx, name, uri) => ctx.workspaceState.get(name, {})[uri.toString()];
 
-// What the webview starts with for this note.
 /**
+ * What the webview starts with for this note.
  * @param {import("vscode").ExtensionContext} ctx
  * @param {import("vscode").Uri} uri
- * @returns {{ folds: any; outline: any; tasks: any; swim: boolean; }}
+ * @returns {{ folds: number[]; outline: boolean; tasks: Partial<TasksState> | undefined; swim: boolean; }}
  */
 const initialState = (ctx, uri) => ({
   folds: stateOf(ctx, 'gemd.folds', uri) || [],
@@ -30,19 +30,19 @@ function keep(ctx, name, uri, value) {
   ctx.workspaceState.update(name, all);
 }
 
-// Folded heading lines per note, like Obsidian; the outline switch is one for all notes.
 /**
+ * Folded heading lines per note, like Obsidian; the outline switch is one for all notes.
  * @param {import("vscode").ExtensionContext} ctx
  * @param {import("vscode").Uri} uri
- * @param {any} lines
+ * @param {number[]} lines
  */
 const saveFolds = (ctx, uri, lines) => keep(ctx, 'gemd.folds', uri, lines.length ? lines.map(Number) : null);
 
-// Lists hidden or folded in the tasks view, per note, outside the file.
 /**
+ * Lists hidden or folded in the tasks view, per note, outside the file.
  * @param {import("vscode").ExtensionContext} ctx
  * @param {import("vscode").Uri} uri
- * @param {any} state
+ * @param {Partial<TasksState> | undefined} state
  */
 function saveTasks(ctx, uri, state) {
   const list = a => (a || []).map(String);
@@ -68,18 +68,18 @@ function saveTasks(ctx, uri, state) {
   keep(ctx, 'gemd.tasks', uri, set ? st : null);
 }
 
-// Swim lanes on or off, per board, outside the file.
 /**
+ * Swim lanes on or off, per board, outside the file.
  * @param {import("vscode").ExtensionContext} ctx
  * @param {import("vscode").Uri} uri
- * @param {any} on
+ * @param {boolean} on
  */
 const saveSwim = (ctx, uri, on) => keep(ctx, 'gemd.swim', uri, on ? true : null);
 
 /**
  * @param {import("vscode").ExtensionContext} ctx
- * @param {any} open
- * @returns {any}
+ * @param {boolean} open
+ * @returns {Thenable<void>}
  */
 const saveOutline = (ctx, open) => ctx.globalState.update('gemd.outline', !!open);
 

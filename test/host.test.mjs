@@ -356,7 +356,7 @@ test('a rename rewrites only the link paths that pointed to the file', async () 
   await settle();
   vscode.workspace.applyEdit = applyEdit;
   const t = texts['/v/Notes/x.md'];
-  assert.deepEqual(applied.map(([a, b, ins]) => [t.slice(a, b), ins]), [['old note', 'New One'], ['../Old%20Note.md', 'New%20One.md']]);
+  assert.deepEqual(applied.map(([a, b, ins]) => [t.slice(a, b), ins]), [['old note', 'New One'], ['../Old%20Note.md', '../New%20One.md']]);
 });
 
 const BOARD = '---\n\nkanban-plugin: board\n\n---\n\n## To do\n\n- [ ] one\n- [ ] two\n\n## Done\n\n\n';
@@ -369,7 +369,7 @@ test('an embedded Kanban file is sent whole and flagged; a note embed is not', a
   receive({ type: 'embed', name: 'Project Board' });
   receive({ type: 'embed', name: 'Plain' });
   await settle();
-  assert.deepEqual(posted.find(m => m.name === 'Project Board'), { type: 'embedded', name: 'Project Board', text: BOARD, board: true });
+  assert.deepEqual(posted.find(m => m.name === 'Project Board'), { type: 'embedded', name: 'Project Board', text: BOARD, board: true, base: false });
   assert.equal(posted.find(m => m.name === 'Plain').board, false);
   // `.md` in the link and a section: a section of a board is no board.
   receive({ type: 'embed', name: 'Project Board.md' });
@@ -377,6 +377,24 @@ test('an embedded Kanban file is sent whole and flagged; a note embed is not', a
   await settle();
   assert.equal(posted.find(m => m.name === 'Project Board.md').board, true);
   assert.equal(posted.find(m => m.name === 'Project Board#Done').board, false);
+  closers.splice(0).forEach(f => f());
+});
+
+test('a note embed is sent again when the embedded note changes, a base embed comes as its raw text', async () => {
+  open('![[Plain]]\n![[Shelf.base#View]]\n', '\n');
+  await setFiles(['Plain.md', 'Shelf.base']);
+  texts['/v/Plain.md'] = '# Plain\nhello\n';
+  texts['/v/Shelf.base'] = 'views:\n  - type: table\n    name: View\n';
+  receive({ type: 'embed', name: 'Plain' });
+  receive({ type: 'embed', name: 'Shelf.base#View' });
+  await settle();
+  assert.deepEqual(posted.find(m => m.name === 'Shelf.base#View').base, true);
+  assert.equal(posted.find(m => m.name === 'Shelf.base#View').text, texts['/v/Shelf.base']);
+  posted.length = 0;
+  texts['/v/Plain.md'] = '# Plain\nchanged\n';
+  listeners.forEach(f => f({ document: { uri: uri('/v/Plain.md'), getText: () => texts['/v/Plain.md'] }, contentChanges: [1] }));
+  await new Promise(r => setTimeout(r, 300));
+  assert.equal(posted.find(m => m.name === 'Plain')?.text, '# Plain\nchanged');
   closers.splice(0).forEach(f => f());
 });
 

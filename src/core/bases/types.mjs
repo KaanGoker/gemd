@@ -16,10 +16,10 @@ export const MAX_TEXT = 100000,
   MAX_LIST = 10000,
   MAX_PATTERN_TEXT = 1000;
 
-// A value no bigger than the caps (text 100,000 characters, lists 10,000 items); else Unsupported.
 /**
- * @param {any} v
- * @returns {any}
+ * A value no bigger than the caps (text 100,000 characters, lists 10,000 items); else Unsupported.
+ * @param {BValue} v
+ * @returns {BValue}
  */
 export function capped(v) {
   if ((typeof v === 'string' && v.length > MAX_TEXT) || (Array.isArray(v) && v.length > MAX_LIST))
@@ -61,7 +61,7 @@ export class Link {
 }
 
 export class FileObj {
-  /** @param {any} note the note record (see note.mjs) */
+  /** @param {import('./note.mjs').BaseNote} note the note record */
   constructor(note) {
     this.note = note;
   }
@@ -69,8 +69,8 @@ export class FileObj {
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
-// A date from `YYYY-MM-DD`, `YYYY-MM-DD HH:mm:ss` or ISO 8601; null for anything else.
 /**
+ * A date from `YYYY-MM-DD`, `YYYY-MM-DD HH:mm:ss` or ISO 8601; null for anything else.
  * @param {string} s
  * @returns {BDate | null}
  */
@@ -88,7 +88,7 @@ export function parseDate(s) {
 }
 
 /**
- * @param {any} v
+ * @param {BValue} v
  * @returns {string}
  */
 export function typeOf(v) {
@@ -114,10 +114,10 @@ export function dateText(d) {
   return d.hasTime ? `${day} ${p2(x.getHours())}:${p2(x.getMinutes())}:${p2(x.getSeconds())}` : day;
 }
 
-// The text form of any value (also what a table cell shows). `left` is what may still be written: a list that would
-// come out longer than the text cap stops here, before the text is built, however it is shared inside.
 /**
- * @param {any} v
+ * The text form of any value (also what a table cell shows). `left` is what may still be written: a list that would
+ * come out longer than the text cap stops here, before the text is built, however it is shared inside.
+ * @param {BValue} v
  * @param {{ left: number }} [room]
  * @returns {string}
  */
@@ -151,7 +151,7 @@ export function toStr(v, room = { left: MAX_TEXT }) {
 }
 
 /**
- * @param {any} v
+ * @param {BValue} v
  * @returns {boolean}
  */
 export function truthy(v) {
@@ -159,10 +159,10 @@ export function truthy(v) {
   return !(Array.isArray(v) && v.length === 0);
 }
 
-// -1, 0, 1 for ordering two values; values of different kinds order by kind, empty ones last.
 /**
- * @param {any} a
- * @param {any} b
+ * -1, 0, 1 for ordering two values; values of different kinds order by kind, empty ones last.
+ * @param {BValue} a
+ * @param {BValue} b
  * @returns {number}
  */
 export function compare(a, b) {
@@ -176,11 +176,11 @@ export function compare(a, b) {
   return toStr(a).localeCompare(toStr(b), undefined, { sensitivity: 'base', numeric: true });
 }
 
-// Deep equality. `tick` is called once per value looked at, so a caller can charge for the work; without one, a
-// comparison that looks at more than 50,000 values stops.
 /**
- * @param {any} a
- * @param {any} b
+ * Deep equality. `tick` is called once per value looked at, so a caller can charge for the work; without one, a
+ * comparison that looks at more than 50,000 values stops.
+ * @param {BValue} a
+ * @param {BValue} b
  * @param {() => void} [tick]
  * @returns {boolean}
  */

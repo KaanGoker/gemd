@@ -6,8 +6,8 @@ const { VIEW, vaultRoot } = require('./workspace.js');
 
 let vault = false;
 
-// `*.md` opens in Gemd in this workspace only (never user settings), then the open note switches over.
 /**
+ * `*.md` opens in Gemd in this workspace only (never user settings), then the open note switches over.
  * @returns {Promise<string>}
  */
 async function useHere() {
@@ -19,7 +19,7 @@ async function useHere() {
     vscode.ConfigurationTarget.Workspace,
   );
   const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
-  const input = /** @type {any} */ (tab?.input);
+  const input = /** @type {{ uri?: import("vscode").Uri, viewType?: string } | undefined} */ (tab?.input);
   if (!input?.uri || input.viewType || !/\.md$/i.test(input.uri.path)) return;
   await vscode.commands.executeCommand('vscode.openWith', input.uri, VIEW);
   // openWith adds a Gemd tab next to the text tab; the text tab goes unless it has unsaved edits.
@@ -60,8 +60,8 @@ async function askOnce(ctx) {
  */
 const isVault = () => vault;
 
-// Only an Obsidian vault gets Ctrl+N for notes and the New tab page.
 /**
+ * Only an Obsidian vault gets Ctrl+N for notes and the New tab page.
  * @returns {Promise<void>}
  */
 async function detectVault() {

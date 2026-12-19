@@ -6,7 +6,7 @@ import { setText, vscode } from '../shared.js';
 import { diffRange } from '../../core/kanban.mjs';
 import { Outside } from '../review.js';
 
-const Remote = Annotation.define();
+export const Remote = Annotation.define();
 
 export const toHost = EditorView.updateListener.of(u => {
   if (!u.docChanged || u.transactions.some(t => t.annotation(Remote))) return;
@@ -24,11 +24,11 @@ export const toHost = EditorView.updateListener.of(u => {
   vscode.postMessage({ type: 'edit', changes });
 });
 
-// A change from outside: replace only the differing middle so the cursor stays where it was.
-// `own`: VS Code's undo or redo of an edit made here, which does not count as a change from outside.
 /**
+ * A change from outside: replace only the differing middle so the cursor stays where it was.
+ * `own`: VS Code's undo or redo of an edit made here, which does not count as a change from outside.
  * @param {import("@codemirror/view").EditorView} view
- * @param {any} next
+ * @param {string} next
  * @param {boolean} [own=false]
  */
 export function updateEditor(view, next, own = false) {

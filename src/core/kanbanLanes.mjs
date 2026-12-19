@@ -9,8 +9,8 @@ const heading = (level, title) => '#'.repeat(level) + ' ' + title.trim();
 const shiftHeadings = (b, d) =>
   d ? b.replace(/^(#{1,6}) /gm, (_, h) => '#'.repeat(Math.min(6, Math.max(1, h.length + d))) + ' ') : b;
 
-// Archive a whole lane with its sublanes: their cards go to the archive, the lanes go away.
 /**
+ * Archive a whole lane with its sublanes: their cards go to the archive, the lanes go away.
  * @param {string} text
  * @param {Lane} lane
  * @returns {Change[]}
@@ -33,8 +33,8 @@ export function archiveLane(text, lane) {
     : [del, { from: at, to: at, insert: archiveSection(body) }];
 }
 
-// Where a new lane goes when appended: after the last board lane, before `***` and the settings.
 /**
+ * Where a new lane goes when appended: after the last board lane, before `***` and the settings.
  * @param {string} text
  * @returns {number}
  */
@@ -46,7 +46,7 @@ export function lanesEnd(text) {
 /**
  * @param {string} text
  * @param {string} title
- * @param {any} [before=null]
+ * @param {Lane | null} [before=null]
  * @param {number} [level=2]
  * @returns {Change[]}
  */
@@ -60,15 +60,15 @@ export function addLane(text, title, before = null, level = 2) {
  * @param {string} text
  * @param {Lane} lane
  * @param {string} title
- * @returns {{ from: any; to: number; insert: string; }[]}
+ * @returns {Change[]}
  */
 export function renameLane(text, lane, title) {
   const end = lane.headEnd - (text[lane.headEnd - 1] === '\n' ? 1 : 0);
   return [{ from: lane.start, to: end, insert: heading(lane.level, title) }];
 }
 
-// A lane goes with its sublanes.
 /**
+ * A lane goes with its sublanes.
  * @param {string} text
  * @param {Lane} lane
  * @returns {Change[]}
@@ -77,12 +77,12 @@ export function deleteLane(text, lane) {
   return [{ from: lane.start, to: lane.treeEnd, insert: '' }];
 }
 
-// Move a lane and its sublanes before `before` (or to the end), at heading `level`; the sublanes keep their depth under
-// it.
 /**
+ * Move a lane and its sublanes before `before` (or to the end), at heading `level`; the sublanes keep their depth under
+ * it.
  * @param {string} text
  * @param {Lane} lane
- * @param {any} before
+ * @param {Lane | null} before
  * @param {number} [level=lane.level]
  * @returns {Change[]}
  */
@@ -98,14 +98,14 @@ export function moveLane(text, lane, before, level = lane.level) {
   return at < lane.start ? [ins, del] : [del, ins];
 }
 
-// The `list-collapse` flags after the block of `n` lanes at `li` moves before lane `to`.
 /**
+ * The `list-collapse` flags after the block of `n` lanes at `li` moves before lane `to`.
  * @param {boolean[]} fold
  * @param {number} li
  * @param {number} n
- * @param {any} to
+ * @param {number} to
  * @param {number} [len]
- * @returns {any[]}
+ * @returns {boolean[]}
  */
 export function moveFlags(fold, li, n, to, len = Math.max(fold.length, to)) {
   const order = Array.from({ length: len }, (_, i) => i),
@@ -114,9 +114,9 @@ export function moveFlags(fold, li, n, to, len = Math.max(fold.length, to)) {
   return order.map(i => fold[i]);
 }
 
-// Sort the cards of a lane by 'text' or 'date', `dir` 'asc' or 'desc' (cards without a date last either way, A to Z
-// among themselves); blank lines between cards are dropped.
 /**
+ * Sort the cards of a lane by 'text' or 'date', `dir` 'asc' or 'desc' (cards without a date last either way, A to Z
+ * among themselves); blank lines between cards are dropped.
  * @param {string} text
  * @param {Lane} lane
  * @param {string} by
@@ -145,8 +145,8 @@ export function sortLane(text, lane, by, dir = 'asc') {
   return [{ from, to, insert: sorted.map(c => block(text, c)).join('') }];
 }
 
-// Keep Obsidian's per-lane `list-collapse` flags in step when lanes are inserted or removed at `index`.
 /**
+ * Keep Obsidian's per-lane `list-collapse` flags in step when lanes are inserted or removed at `index`.
  * @param {string} text
  * @param {number} index
  * @param {number} remove

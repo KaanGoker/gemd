@@ -8,17 +8,19 @@ export const SORTS = [
   { key: 'title', name: 'Title A to Z' },
 ];
 
-// A sorted copy of `items`; `dueOf` gives 'YYYY-MM-DD' (optionally ' HH:MM') or '', `titleOf` the plain title.
-// Ties keep their file order.
 /**
- * @param {any} items
+ * A sorted copy of `items`; `dueOf` gives 'YYYY-MM-DD' (optionally ' HH:MM') or '', `titleOf` the plain title.
+ * Ties keep their file order.
+ * @template T
+ * @param {T[]} items
  * @param {string} mode
- * @param {any} dueOf
- * @param {any} titleOf
- * @returns {any[]}
+ * @param {(item: T) => string} dueOf
+ * @param {(item: T) => string} titleOf
+ * @returns {T[]}
  */
 export function sortTasks(items, mode, dueOf, titleOf) {
   const rows = items.map((it, i) => ({ it, i }));
+  /** @type {((a: { it: T }, b: { it: T }) => number) | null} */
   let cmp = null;
   if (mode === 'soon' || mode === 'late') {
     const sign = mode === 'soon' ? 1 : -1;

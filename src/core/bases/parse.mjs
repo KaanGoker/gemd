@@ -4,10 +4,11 @@ import yaml from 'js-yaml';
 
 /**
  * @typedef {{ property: string, direction: 'ASC' | 'DESC' }} SortSpec
- * @typedef {{ type: string, name: string, filters: any, order: string[] | null, sort: SortSpec[],
+ * @typedef {{ type: string, name: string, filters: unknown, order: string[] | null, sort: SortSpec[],
  *   limit: number | null, groupBy: SortSpec | null, image: string | null, cardSize: number | null,
  *   imageFit: string | null, imageAspectRatio: number | null }} BaseView
- * @typedef {{ filters: any, formulas: Record<string, string>, properties: Record<string, any>,
+ * @typedef {{ filters: unknown, formulas: Record<string, string>,
+ *   properties: Record<string, { displayName?: unknown }>,
  *   views: BaseView[] }} Base
  */
 
@@ -39,8 +40,8 @@ function view(v, i) {
   };
 }
 
-// The base in `text`, or `{ error }` when it is not valid YAML or not a mapping.
 /**
+ * The base in `text`, or `{ error }` when it is not valid YAML or not a mapping.
  * @param {string} text
  * @returns {{ base: Base, error?: undefined } | { base?: undefined, error: string }}
  */

@@ -9,23 +9,34 @@ import { menu } from './menu.js';
 import { ui } from './state.js';
 
 /**
- * @param {any} e
+ * @param {MouseEvent} e
  * @param {Lane} lane
  * @param {Card} card
- * @param {any} s
- * @param {any} [extra]
+ * @param {KanbanSettings} s
+ * @param {MenuItem[]} [extra] items put before the card's own
  */
 export function cardMenu(e, lane, card, s, extra = []) {
   e.preventDefault();
   const moveTo = boardLanes()
     .filter(l => l.start !== lane.start)
-    .map(l => ['board', lanePath(l), () => edit(K.moveCard(text, card, l, null, isComplete(s, l)))]);
+    .map(l =>
+      /** @type {MenuItem} */ (['board', lanePath(l), () => edit(K.moveCard(text, card, l, null, isComplete(s, l)))]),
+    );
+  /** @type {MenuItem} */
   const del = ['trash', '!Delete card', () => edit(K.deleteCard(text, card))];
+  /** @type {MenuItem[]} */
   const items = lane.archive
     ? [['board', 'Move to list', moveTo], '-', del]
     : [
         ...extra,
-        ['edit', 'Edit card', () => editCard(e.target.closest('.card') || e.target.closest('tr').cells[1], card)],
+        [
+          'edit',
+          'Edit card',
+          () => {
+            const target = /** @type {Element} */ (e.target);
+            editCard(target.closest('.card') || /** @type {HTMLTableRowElement} */ (target.closest('tr')).cells[1], card);
+          },
+        ],
         ['note', 'New note from card', () => noteFromCard(card)],
         [
           'link',
@@ -52,13 +63,13 @@ export function cardMenu(e, lane, card, s, extra = []) {
   menu(e.clientX, e.clientY, items);
 }
 
-// Move lane `li` and its sublanes before lane `to` (an index, lanes.length for the end) at heading `level`,
-// keeping the `list-collapse` flags with their lanes.
 /**
+ * Move lane `li` and its sublanes before lane `to` (an index, lanes.length for the end) at heading `level`,
+ * keeping the `list-collapse` flags with their lanes.
  * @param {Lane[]} lanes
- * @param {any} li
- * @param {any} to
- * @param {any} level
+ * @param {number} li
+ * @param {number} to
+ * @param {number} level
  */
 export function moveBlock(lanes, li, to, level) {
   const n = K.subtreeSize(lanes, li),
@@ -77,14 +88,14 @@ export function moveBlock(lanes, li, to, level) {
   ]);
 }
 
-// `li` is the lane's index among the board lanes, which Obsidian's `list-collapse` flags follow.
-// `sortItems` replaces the file sort (the tasks view sorts the view, not the file).
 /**
- * @param {any} e
+ * `li` is the lane's index among the board lanes, which Obsidian's `list-collapse` flags follow.
+ * `sortItems` replaces the file sort (the tasks view sorts the view, not the file).
+ * @param {MouseEvent} e
  * @param {Lane} lane
- * @param {any} li
- * @param {any} [extra]
- * @param {any} [sortItems=null]
+ * @param {number} li
+ * @param {MenuItem[]} [extra]
+ * @param {MenuItem[] | null} [sortItems=null]
  */
 export function laneMenu(e, lane, li, extra = [], sortItems = null) {
   const sort = (by, dir) => () => edit(K.sortLane(text, lane, by, dir));
@@ -99,7 +110,9 @@ export function laneMenu(e, lane, li, extra = [], sortItems = null) {
   const into = lanes
     .map((l, i) => /** @type {[Lane, number]} */ ([l, i]))
     .filter(([l, i]) => (i < li || i >= li + n) && l.level < 6)
-    .map(([l, i]) => ['board', lanePath(l), () => moveBlock(lanes, li, i + K.subtreeSize(lanes, i), l.level + 1)]);
+    .map(([l, i]) =>
+      /** @type {MenuItem} */ (['board', lanePath(l), () => moveBlock(lanes, li, i + K.subtreeSize(lanes, i), l.level + 1)]),
+    );
   menu(e.clientX, e.clientY, [
     [
       'edit',
@@ -113,16 +126,16 @@ export function laneMenu(e, lane, li, extra = [], sortItems = null) {
     '-',
     ['listBefore', 'Insert list before', add(li, lane.level)],
     ['listAfter', 'Insert list after', add(li + n, lane.level)],
-    ...(lane.level < 6 ? [['plus', 'Add sublist', add(li + n, lane.level + 1)]] : []),
+    ...(lane.level < 6 ? [/** @type {MenuItem} */ (['plus', 'Add sublist', add(li + n, lane.level + 1)])] : []),
     '-',
     ['board', 'Move into list', into],
     ...(pi >= 0
       ? [
-          [
+          /** @type {MenuItem} */ ([
             'listBefore',
             'Move out of ' + lane.parent.title,
             () => moveBlock(lanes, li, pi + K.subtreeSize(lanes, pi), lane.parent.level),
-          ],
+          ]),
         ]
       : []),
     '-',
@@ -136,12 +149,12 @@ export function laneMenu(e, lane, li, extra = [], sortItems = null) {
     [
       'sort',
       'Sort by',
-      sortItems || [
+      sortItems || /** @type {MenuItem[]} */ ([
         ['date', 'Date, oldest first', sort('date', 'asc')],
         ['date', 'Date, newest first', sort('date', 'desc')],
         ['text', 'Card text A to Z', sort('text', 'asc')],
         ['text', 'Card text Z to A', sort('text', 'desc')],
-      ],
+      ]),
     ],
     ...extra,
   ]);

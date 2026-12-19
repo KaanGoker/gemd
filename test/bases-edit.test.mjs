@@ -26,7 +26,7 @@ test('propertyEdit: one line changes, the rest is byte for byte the same', () =>
   assert.equal(set(t, 'title', 'Emma'), t.replace('Dune', 'Emma'), 'a trailing comment survives');
   assert.equal(propertyEdit(t, 'rating', 5), null, 'same value, no edit');
   assert.equal(set(t, 'status', 'read'), t.replace('tags: [a]\n', 'tags: [a]\nstatus: read\n'));
-  assert.equal(set(t, 'tags', ['a', 'b']), t.replace('tags: [a]', 'tags:\n  - a\n  - b'));
+  assert.equal(set(t, 'tags', ['a', 'b']), t.replace('tags: [a]', 'tags: [a, b]'));
   assert.equal(set(t, 'rating', null), t.replace('rating: 5', 'rating:'));
 });
 

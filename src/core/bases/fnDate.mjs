@@ -22,8 +22,8 @@ const UNITS = {
   sec: [1e3, 0],
 };
 
-// "1d", "2 weeks", "1 year 3 months", "-1h" as a duration.
 /**
+ * "1d", "2 weeks", "1 year 3 months", "-1h" as a duration.
  * @param {string} s
  * @returns {Duration}
  */
@@ -45,8 +45,8 @@ export function parseDuration(s) {
   return new Duration(ms, months);
 }
 
-// A date moved by a duration (negative `sign` goes back); months move by calendar.
 /**
+ * A date moved by a duration (negative `sign` goes back); months move by calendar.
  * @param {BDate} d
  * @param {Duration} dur
  * @param {number} sign
@@ -62,8 +62,8 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const p2 = n => String(n).padStart(2, '0');
 
-// Moment.js format tokens (the common ones); text in [brackets] stays as written.
 /**
+ * Moment.js format tokens (the common ones); text in [brackets] stays as written.
  * @param {BDate} d
  * @param {string} fmt
  * @returns {string}
@@ -98,8 +98,8 @@ export function formatDate(d, fmt) {
   );
 }
 
-// "3 days ago", "in 2 hours": the date against now.
 /**
+ * "3 days ago", "in 2 hours": the date against now.
  * @param {BDate} d
  * @param {number} now
  * @returns {string}
@@ -123,7 +123,7 @@ export function relative(d, now) {
   return 'just now';
 }
 
-/** @param {any} d */
+/** @param {BDate} d */
 export const startOfDay = d => {
   const x = new Date(d.t);
   return new BDate(new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), false);
@@ -141,7 +141,7 @@ export const dateMethods = {
 /**
  * @param {BDate} d
  * @param {string} name
- * @returns {any}
+ * @returns {number | undefined}
  */
 export function dateField(d, name) {
   const x = new Date(d.t);
@@ -160,7 +160,7 @@ export function dateField(d, name) {
 /**
  * @param {Duration} d
  * @param {string} name
- * @returns {any}
+ * @returns {number | undefined}
  */
 export function durationField(d, name) {
   const ms = d.ms + d.months * 30 * DAY;

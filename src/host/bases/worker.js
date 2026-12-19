@@ -9,6 +9,7 @@ let notes = [];
 
 parentPort.on('message', m => {
   if (m.notes) notes = m.notes;
+  parentPort.postMessage({ id: m.id, begun: true }); // the deadline of the host starts here
   const parsed = parseBase(String(m.source));
   if (!parsed.base) return parentPort.postMessage({ id: m.id, error: parsed.error });
   try {

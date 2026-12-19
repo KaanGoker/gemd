@@ -14,10 +14,10 @@ const SUB = /^\s+- \[([ xX])\] ?(.*)$/;
 const TAG_BODY = String.raw`#[\p{L}\p{N}_/-]*\p{L}[\p{L}\p{N}_/-]*`;
 
 export const TAG = new RegExp(String.raw`(^|\s)(${TAG_BODY})`, 'gu');
-export const META = String.raw`@@?\{[^}]*\}|${TAG_BODY}`;
+export const META = String.raw`@@?\{[^{}]*\}|${TAG_BODY}`;
 /**
  * @param {string} s
- * @returns {any[]}
+ * @returns {string[]}
  */
 export const tagsOf = s => [...s.matchAll(TAG)].map(m => m[2]);
 /**
@@ -26,10 +26,10 @@ export const tagsOf = s => [...s.matchAll(TAG)].map(m => m[2]);
  */
 export const dateOf = s => (/@\{(\d{4}-\d{2}-\d{2})\}/.exec(s) || [])[1] || '';
 
-// Like Google Tasks: Today, Tomorrow, `Fri, Dec 4` within a week, else `January 1, 2027`.
-// Dates are read as calendar days (UTC) so no time zone shifts them; `now` is today as YYYY-MM-DD.
 /**
- * @param {any} d
+ * Like Google Tasks: Today, Tomorrow, `Fri, Dec 4` within a week, else `January 1, 2027`.
+ * Dates are read as calendar days (UTC) so no time zone shifts them; `now` is today as YYYY-MM-DD.
+ * @param {string} d
  * @param {string} now
  * @returns {string}
  */
@@ -51,15 +51,15 @@ export function dueLabel(d, now) {
  * @param {string} s
  * @returns {string}
  */
-export const withoutDate = s => s.replace(/\s*@@?\{[^}]*\}/g, '').trim();
+export const withoutDate = s => s.replace(/(?<!\s)\s*@@?\{[^{}]*\}/g, '').trim();
 /**
  * @param {string} s
  * @returns {string}
  */
 export const timeOf = s => (/@@\{(\d{1,2}:\d{2})\}/.exec(s) || [])[1] || '';
 
-// A day list title `DD/MM/YY` as `20YY-MM-DD`, else ''.
 /**
+ * A day list title `DD/MM/YY` as `20YY-MM-DD`, else ''.
  * @param {string} title
  * @returns {string}
  */
@@ -67,6 +67,13 @@ export const dayOf = title => {
   const m = /^(\d{2})\/(\d{2})\/(\d{2})$/.exec(title.trim());
   return m ? `20${m[3]}-${m[2]}-${m[1]}` : '';
 };
+
+// The day a list stands for: its own title, or the day list it sits in (`### Morning` under `## 18/12/26`).
+/**
+ * @param {Lane | null | undefined} lane
+ * @returns {string}
+ */
+export const laneDay = lane => (lane ? dayOf(lane.title) || laneDay(lane.parent) : '');
 
 /**
  * @param {string} text
@@ -86,11 +93,11 @@ export const settingsAt = text => {
   return i === -1 ? text.length : i + 1;
 };
 
-// Lanes in order, flat; lanes after the `***` line have archive: true.
-// lane: {title, level (# count), parent (lane or null), start (heading line), headEnd (after heading),
-//   end (next heading, ***, settings or EOF), treeEnd (end of its last sublane), insertAt, cards}
-// card: {start, lineEnd (end of its first line), end (after its subs), checked, text, marker, subs}
 /**
+ * Lanes in order, flat; lanes after the `***` line have archive: true.
+ * lane: {title, level (# count), parent (lane or null), start (heading line), headEnd (after heading),
+ *   end (next heading, ***, settings or EOF), treeEnd (end of its last sublane), insertAt, cards}
+ * card: {start, lineEnd (end of its first line), end (after its subs), checked, text, marker, subs}
  * @param {string} text
  * @returns {Lane[]}
  */
@@ -176,8 +183,8 @@ export function parse(text) {
   return lanes;
 }
 
-// How many lanes from `i` on make up lane i's subtree, itself included.
 /**
+ * How many lanes from `i` on make up lane i's subtree, itself included.
  * @param {Lane[]} lanes
  * @param {number} i
  * @returns {number}
@@ -188,42 +195,69 @@ export function subtreeSize(lanes, i) {
   return n;
 }
 
-// The JSON in the `%% kanban:settings` block at the end, or {}.
 /**
+ * The JSON in the `%% kanban:settings` block at the end, or {}.
  * @param {string} text
- * @returns {Record<string, any>}
+ * @returns {KanbanSettings}
  */
 export function settings(text) {
-  const m = /%% kanban:settings\s*```\s*([\s\S]*?)```/.exec(text);
+  const s = readSettings(text) || {};
+  // The file is untrusted: a setting of the wrong type is as good as none.
+  const only = (key, ok) => {
+    if (Array.isArray(s[key])) s[key] = s[key].filter(ok);
+    else delete s[key];
+  };
+  only('complete-lists', t => typeof t === 'string');
+  only('tag-colors', c => !!c && typeof c === 'object');
+  only('list-collapse', () => true);
+  return s;
+}
+
+// Where the settings JSON stands, without the blanks around it, or null.
+function settingsSpan(text) {
+  const m = /%% kanban:settings\s*```/.exec(text);
+  if (!m) return null;
+  const at = m.index + m[0].length,
+    end = text.indexOf('```', at);
+  if (end < 0) return null;
+  const inner = text.slice(at, end),
+    json = inner.trim();
+  return { from: at + (inner.length - inner.trimStart().length), json };
+}
+
+// The settings object as it is in the file, or null when there is none.
+function readSettings(text) {
+  const at = settingsSpan(text);
   try {
-    return m ? JSON.parse(m[1]) : {};
+    const s = at && JSON.parse(at.json);
+    return s && typeof s === 'object' && !Array.isArray(s) ? s : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
-// Rewrite one key in the settings JSON (Obsidian writes it as one compact line); add the block when missing.
 /**
+ * Rewrite one key in the settings JSON (Obsidian writes it as one compact line); add the block when missing.
  * @param {string} text
  * @param {string} key
- * @param {any} value
+ * @param {unknown} value
  * @returns {Change[]}
  */
 export function setSetting(text, key, value) {
-  const m = /(%% kanban:settings\s*```\s*)([\s\S]*?)(\s*```)/.exec(text);
+  const at = settingsSpan(text),
+    s = readSettings(text) || {};
   // A block that does not parse is left alone rather than replaced by one key.
-  if (m) {
+  if (at) {
     try {
-      JSON.parse(m[2]);
+      JSON.parse(at.json);
     } catch {
       return [];
     }
   }
-  const s = settings(text);
   if (value === undefined) delete s[key];
   else s[key] = value;
   const json = JSON.stringify(s);
-  if (m) return [{ from: m.index + m[1].length, to: m.index + m[1].length + m[2].length, insert: json }];
+  if (at) return [{ from: at.from, to: at.from + at.json.length, insert: json }];
   const pre = text.endsWith('\n') ? '\n' : '\n\n';
   return [{ from: text.length, to: text.length, insert: `${pre}%% kanban:settings\n\`\`\`\n${json}\n\`\`\`\n%%` }];
 }

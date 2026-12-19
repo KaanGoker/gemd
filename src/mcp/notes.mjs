@@ -3,12 +3,14 @@
 import { clip, fail, findNote, locate, notes, read, rel } from './files.mjs';
 import { join, posix } from 'node:path';
 import { section } from '../core/links.mjs';
+import { hiddenText } from './hiddenText.mjs';
 import { headings } from '../core/headings.mjs';
 
 /**
  * @param {string} root
- * @param {{ query?: any, limit?: any, folder?: any }} [options]
- * @returns {{ query: string; results: any[]; more: boolean; }}
+ * @param {{ query?: string, limit?: number, folder?: string }} [options]
+ * @returns {{ query: string; results: { path: string; line: number | null; snippet: string; match: string }[];
+ *   more: boolean }}
  */
 export function searchNotes(root, { query, limit = 20, folder } = {}) {
   const terms = String(query ?? '')
@@ -48,25 +50,25 @@ export function searchNotes(root, { query, limit = 20, folder } = {}) {
 
 /**
  * @param {string} root
- * @param {{ path?: any, heading?: any }} [options]
- * @returns {object}
+ * @param {{ path?: unknown, heading?: string }} [options]
+ * @returns {Record<string, unknown>}
  */
 export function readNote(root, { path, heading } = {}) {
   const note = findNote(root, path);
   const text = read(note.abs);
   const sub = (heading ?? note.sub ?? '').trim().replace(/^#+\s*/, '');
-  if (!sub) return { path: note.path, content: text };
+  if (!sub) return { path: note.path, content: text, ...hiddenText(text) };
   const part = section(text, sub);
   if (part === null) {
     const list = headings(text.replace(/\r\n/g, '\n')).map(h => h.text);
     fail(`No heading "${sub}" in ${note.path}. Headings: ${list.join(', ') || 'none'}.`);
   }
-  return { path: note.path, heading: sub, content: part };
+  return { path: note.path, heading: sub, content: part, ...hiddenText(part) };
 }
 
-const WIKI = /!?\[\[([^\]|#^\n]+)(?:[#^][^\]|\n]*)?(?:\|[^\]\n]*)?\]\]/g;
+const WIKI = /\[\[([^[\]|#^\n]+)(?:[#^][^[\]|\n]*)?(?:\|(?:[^[\]\n]|\[(?!\[))*)?\]\]/g;
 
-const MD = /\]\(([^)\s]+?\.md)(?:#[^)\s]*)?\)/gi;
+const MD = /\]\(((?:[^)\s\]#]|\](?!\())+\.md)(?:#(?:[^)\s\]]|\](?!\())*)?\)/gi;
 
 const decode = s => {
   try {
@@ -76,12 +78,12 @@ const decode = s => {
   }
 };
 
-// Notes that link to `path`, with the line of each link (wikilinks, embeds and Markdown links).
-// shortcut: a bare `[[Name]]` counts even when another note of the same name is closer to the linking note.
 /**
+ * Notes that link to `path`, with the line of each link (wikilinks, embeds and Markdown links).
+ * shortcut: a bare `[[Name]]` counts even when another note of the same name is closer to the linking note.
  * @param {string} root
- * @param {{ path?: any }} [options]
- * @returns {{ path: any; backlinks: any[]; }}
+ * @param {{ path?: unknown }} [options]
+ * @returns {{ path: string; backlinks: { path: string; line: number; text: string }[]; }}
  */
 export function backlinks(root, { path } = {}) {
   const target = findNote(root, path).path,

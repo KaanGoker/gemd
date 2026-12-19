@@ -11,9 +11,17 @@ import { editLane, inputIn } from './editors.js';
 import { ui } from './state.js';
 import { cardEl } from './card.js';
 
+/**
+ * @param {Lane} lane
+ * @param {number} li index of the list among the board lists, -1 for the archive
+ * @param {KanbanSettings} s
+ * @param {boolean} collapsed
+ * @param {Drag} drag
+ * @returns {HTMLElement}
+ */
 function laneEl(lane, li, s, collapsed, drag) {
   const col = el('section', 'lane');
-  col.dataset.start = lane.start;
+  col.dataset.start = String(lane.start);
   if (lane.archive) col.classList.add('archive');
   if (collapsed) col.classList.add('collapsed');
   if (lane.title === ddmmyy()) col.classList.add('today');
@@ -72,7 +80,7 @@ function laneEl(lane, li, s, collapsed, drag) {
     col.classList.add(drag.zone === 'into' ? 'over' : 'drop-' + drag.zone);
   };
   col.ondragleave = e => {
-    if (!col.contains(e.relatedTarget)) col.classList.remove('over', 'drop-before', 'drop-after');
+    if (!col.contains(/** @type {Node | null} */ (e.relatedTarget))) col.classList.remove('over', 'drop-before', 'drop-after');
   };
   col.ondrop = e => {
     e.preventDefault();
@@ -100,10 +108,10 @@ function laneEl(lane, li, s, collapsed, drag) {
 }
 
 /**
- * @param {any} all
- * @param {Lane[]} lanes
- * @param {any} s
- * @returns {any}
+ * @param {Lane[]} all every list, the archive included
+ * @param {Lane[]} lanes the lists of the board
+ * @param {KanbanSettings} s
+ * @returns {HTMLElement}
  */
 export function boardView(all, lanes, s) {
   const board = el('div', 'board');
@@ -132,7 +140,7 @@ export function boardView(all, lanes, s) {
     inputIn(add, '', 'List name, Enter to add', v => edit(K.addLane(text, v.replace(/\s*\n\s*/g, ' '))), 1);
   board.append(add);
   board.onclick = e => {
-    const a = e.target.closest('a[data-target],a[data-href]');
+    const a = /** @type {Element} */ (e.target).closest('a[data-target],a[data-href]');
     if (a) follow(a);
   };
   return board;

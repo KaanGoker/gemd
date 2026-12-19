@@ -5,6 +5,7 @@ import * as V from '../core/vault.mjs';
 import { dailyNote, fillTemplate } from '../core/dates.mjs';
 import { findCard, lanePath, load, write } from './boards.mjs';
 import { hiddenLines } from '../core/links.mjs';
+import { headingLine } from '../core/headings.mjs';
 import { fail, findNote, locate, notes } from './files.mjs';
 import { Doc, isDir, open, readRaw, save } from './doc.mjs';
 import { join } from 'node:path';
@@ -20,20 +21,51 @@ const goodDate = s => DATE.test(s) && new Date(s + 'T00:00:00Z').toISOString().s
 
 const TASK = /^\s*[-*+]\s+\[([ xX])\]\s?(.*)$/;
 
-const HEAD = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
+/**
+ * A due date in the text of a task: Gemd and Obsidian Kanban `@{2026-12-18}`, the Tasks plugin (`📅 2026-12-18`),
+ * Dataview (`[due:: 2026-12-18]`), or plain `due 2026-12-18`.
+ */
+const DUE = /(?:📅\s*|\bdue(?:::?|\s+on)?\s*)(\d{4}-\d{2}-\d{2})\b/iu;
+/** @param {string} text */
+const dueIn = text => K.dateOf(text) || DUE.exec(text)?.[1] || '';
 
+/**
+ * @typedef {object} Task
+ * @property {string} path
+ * @property {number} line
+ * @property {string} text
+ * @property {boolean} done
+ * @property {string} due
+ * @property {string} time
+ * @property {string} [list] The list of a card.
+ * @property {boolean} [board] True for a card.
+ */
+
+/**
+ * @param {string} p
+ * @param {string} text
+ * @returns {Task[]}
+ */
 function boardTasks(p, text) {
+  /** @type {Task[]} */
   const out = [];
+  let at = 0,
+    line = 1;
+  // Cards come in file order, so the lines before them are counted once.
+  const lineAt = off => {
+    for (let k; (k = text.indexOf('\n', at)) >= 0 && k < off; at = k + 1) line++;
+    return line;
+  };
   for (const lane of K.parse(text)) {
     if (lane.archive) continue;
     for (const c of lane.cards) {
       if (c.checked === null) continue;
       out.push({
         path: p,
-        line: text.slice(0, c.start).split('\n').length,
+        line: lineAt(c.start),
         text: c.text,
         done: c.checked,
-        due: K.dateOf(c.text) || K.dayOf(lane.title),
+        due: dueIn(c.text) || K.laneDay(lane),
         time: K.timeOf(c.text),
         list: lanePath(lane),
         board: true,
@@ -43,11 +75,17 @@ function boardTasks(p, text) {
   return out;
 }
 
+/**
+ * @param {string} p
+ * @param {string} text
+ * @returns {Task[]}
+ */
 function noteTasks(p, text) {
   const ls = text.split('\n'),
     hid = hiddenLines(ls),
-    out = [],
     stack = [];
+  /** @type {Task[]} */
+  const out = [];
   let i = 0;
   if (ls[0] === '---') {
     const e = ls.indexOf('---', 1);
@@ -55,10 +93,10 @@ function noteTasks(p, text) {
   }
   for (; i < ls.length; i++) {
     if (hid[i]) continue;
-    const h = HEAD.exec(ls[i]);
+    const h = headingLine(ls[i]);
     if (h) {
-      while (stack.length && stack.at(-1).level >= h[1].length) stack.pop();
-      stack.push({ level: h[1].length, day: K.dayOf(h[2]) });
+      while (stack.length && stack.at(-1).level >= h.level) stack.pop();
+      stack.push({ level: h.level, day: K.dayOf(h.text) });
       continue;
     }
     const m = TASK.exec(ls[i]);
@@ -73,7 +111,7 @@ function noteTasks(p, text) {
       line: i + 1,
       text: m[2],
       done: m[1] !== ' ',
-      due: K.dateOf(m[2]) || day,
+      due: dueIn(m[2]) || day,
       time: K.timeOf(m[2]),
     });
   }
@@ -82,8 +120,9 @@ function noteTasks(p, text) {
 
 /**
  * @param {string} root
- * @param {{ path?: any, tag?: any, due_from?: any, due_to?: any, include_done?: any, limit?: any }} [options]
- * @returns {{ count: any; more: boolean; tasks: any; }}
+ * @param {{ path?: string, tag?: string, due_from?: string, due_to?: string, include_done?: boolean,
+ *   limit?: number }} [options]
+ * @returns {{ count: number; more: boolean; undated_left_out?: number; tasks: object[]; }}
  */
 export function listTasks(root, { path, tag, due_from, due_to, include_done = false, limit } = {}) {
   for (const [k, v] of [
@@ -107,7 +146,8 @@ export function listTasks(root, { path, tag, due_from, due_to, include_done = fa
       x = x.toLowerCase();
       return x === want || x.startsWith(want + '/');
     });
-  let tasks = [];
+  let tasks = [],
+    undated = 0;
   for (const f of files) {
     let text;
     try {
@@ -116,12 +156,9 @@ export function listTasks(root, { path, tag, due_from, due_to, include_done = fa
       continue;
     }
     for (const t of K.isKanban(text) ? boardTasks(f, text) : noteTasks(f, text)) {
-      if (
-        (!t.done || include_done) &&
-        tagOk(t.text) &&
-        (!due_from || (t.due && t.due >= due_from)) &&
-        (!due_to || (t.due && t.due <= due_to))
-      )
+      if ((t.done && !include_done) || !tagOk(t.text)) continue;
+      if ((due_from || due_to) && !t.due) undated++;
+      else if ((!due_from || t.due >= due_from) && (!due_to || t.due <= due_to))
         tasks.push({ ...t, tags: K.tagsOf(t.text) });
     }
   }
@@ -135,6 +172,8 @@ export function listTasks(root, { path, tag, due_from, due_to, include_done = fa
   return {
     count: tasks.length,
     more: tasks.length > max,
+    // So an agent knows that a date filter hides tasks without a date it could read.
+    undated_left_out: undated || undefined,
     tasks: tasks.slice(0, max).map(t => ({
       ...t,
       due: t.due || undefined,
@@ -147,8 +186,9 @@ export function listTasks(root, { path, tag, due_from, due_to, include_done = fa
 
 /**
  * @param {string} root
- * @param {Record<string, any>} [args]
- * @returns {{ board: any; card: any; date: any; time: unknown; moved_to: string; changed: boolean; }}
+ * @param {CardArgs} [args]
+ * @returns {{ board: string; card: string; date: string | null; time: string | undefined;
+ *   moved_to: string | undefined; changed: boolean }}
  */
 export function setCardDate(root, args = {}) {
   const date = args.date ?? null;
@@ -176,14 +216,14 @@ export function setCardDate(root, args = {}) {
   }
   const fin = K.parse(load(root, args.board).text)
     .flatMap(l => l.cards)
-    .find(c => c.text.replace(/\s*@@?\{[^}]*\}/g, '') === card.text.replace(/\s*@@?\{[^}]*\}/g, ''));
+    .find(c => K.withoutDate(c.text) === K.withoutDate(card.text));
   return { board: b.path, card: fin ? fin.text : card.text, date, time: time || undefined, moved_to: to, changed };
 }
 
 /**
  * @param {string} root
- * @param {Record<string, any>} [args]
- * @returns {{ board: any; list: string; card: any; index: any; line: number; }}
+ * @param {CardArgs} [args]
+ * @returns {{ board: string; list: string; card: string; index: number; line: number; }}
  */
 export function addSubtask(root, args = {}) {
   if (typeof args.text !== 'string' || !args.text.trim()) fail('text is required.');
@@ -205,8 +245,8 @@ export function addSubtask(root, args = {}) {
 
 /**
  * @param {string} root
- * @param {{ text?: any, date?: any, heading?: any }} [options]
- * @returns {{ path: any; created: boolean; line: any; }}
+ * @param {{ text?: string, date?: unknown, heading?: string }} [options]
+ * @returns {{ path: string; created: boolean; line: number; }}
  */
 export function appendToDailyNote(root, { text, date, heading } = {}) {
   let now = new Date();

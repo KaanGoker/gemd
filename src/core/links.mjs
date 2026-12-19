@@ -1,12 +1,17 @@
 // @ts-check
 // Obsidian link helpers shared by the host and the webview: anchors, embedded sections, renames.
 
+// The links a note shows: `[[target|alias]]` (an embed with `!`) and `[text](address)`. No part can run across the
+// start of another link, so a line of a million brackets is still read in one pass.
+export const WIKI_LINK = /(!?)\[\[([^[\]|]+)(?:\|((?:[^[\]]|\[(?!\[))*))?\]\]/g;
+export const MD_LINK = /\[([^[\]]+)\]\(((?:[^)\s\]]|\](?!\())+)\)/g;
+
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// `Note#Heading` -> ['Note', 'Heading'], `Note#^id` -> ['Note', '^id'], `#Heading` -> ['', 'Heading'].
 /**
+ * `Note#Heading` -> ['Note', 'Heading'], `Note#^id` -> ['Note', '^id'], `#Heading` -> ['', 'Heading'].
  * @param {string} link
- * @returns {any[]}
+ * @returns {[string, string]}
  */
 export function splitLink(link) {
   const i = link.indexOf('#');
@@ -18,12 +23,14 @@ const plain = s =>
     .replace(/[*_`=~[\]]/g, '')
     .trim()
     .toLowerCase();
-const HEAD = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+const HEAD = /^ {0,3}(#{1,6})\s+(.*)$/;
+// The text of a heading line without its closing `#` marks.
+const headText = m => m[2].trimEnd().replace(/(?<!#)#+$/, '');
 
-// Which lines are fenced code, fence lines included: a fence closes only with its own character, at least as long.
 /**
- * @param {any} lines
- * @returns {any}
+ * Which lines are fenced code, fence lines included: a fence closes only with its own character, at least as long.
+ * @param {string[]} lines
+ * @returns {boolean[]}
  */
 export function codeLines(lines) {
   let open = null;
@@ -58,8 +65,8 @@ function scan(s, open) {
   }
 }
 /**
- * @param {any} lines
- * @returns {any}
+ * @param {string[]} lines
+ * @returns {boolean[]}
  */
 export function hiddenLines(lines) {
   let fence = null,
@@ -83,15 +90,16 @@ export function hiddenLines(lines) {
   });
 }
 
-// Inline code spans as [from, to) offsets: a run of backticks closed by the next run of the same length,
-// within one paragraph. An escaped or unclosed run is no span.
 /**
+ * Inline code spans as [from, to) offsets: a run of backticks closed by the next run of the same length,
+ * within one paragraph. An escaped or unclosed run is no span.
  * @param {string} s
- * @returns {any[][]}
+ * @returns {[number, number][]}
  */
 export function codeSpans(s) {
-  const out = [],
-    runs = [...s.matchAll(/`+/g)];
+  /** @type {[number, number][]} */
+  const out = [];
+  const runs = [...s.matchAll(/`+/g)];
   for (let i = 0; i < runs.length; i++) {
     const a = runs[i];
     if (s[a.index - 1] === '\\') continue;
@@ -106,12 +114,22 @@ export function codeSpans(s) {
   }
   return out;
 }
-const inSpans = (spans, at) => spans.some(([a, b]) => a <= at && at < b);
+// `spans` are in order and do not overlap.
+const inSpans = (spans, at) => {
+  let lo = 0,
+    hi = spans.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (spans[m][1] <= at) lo = m + 1;
+    else hi = m;
+  }
+  return lo < spans.length && spans[lo][0] <= at;
+};
 
-// Whether an offset of `text` is code: in a fenced block or an inline code span.
 /**
+ * Whether an offset of `text` is code: in a fenced block or an inline code span.
  * @param {string} text
- * @returns {(at: any) => any}
+ * @returns {(at: number) => boolean}
  */
 export function codeAt(text) {
   const lines = text.split('\n'),
@@ -132,8 +150,8 @@ export function codeAt(text) {
   return at => code[line(at)] || inSpans(spans, at);
 }
 
-// 0-based line of `Heading` (the last part of `A#B` nests) or `^block` in a note, or -1.
 /**
+ * 0-based line of `Heading` (the last part of `A#B` nests) or `^block` in a note, or -1.
  * @param {string} text
  * @param {string} sub
  * @returns {number}
@@ -146,13 +164,13 @@ export function findAnchor(text, sub) {
     if (code[i]) return false;
     if (sub.startsWith('^')) return l.trimEnd().endsWith(' ' + want) || l.trim() === want;
     const m = HEAD.exec(l);
-    return !!m && plain(m[2]) === want;
+    return !!m && plain(headText(m)) === want;
   });
 }
 
-// What `![[Note]]`, `![[Note#Heading]]` or `![[Note#^id]]` shows: the note without front matter,
-// the heading with everything under it up to the next heading of the same or higher level, or the block's line.
 /**
+ * What `![[Note]]`, `![[Note#Heading]]` or `![[Note#^id]]` shows: the note without front matter,
+ * the heading with everything under it up to the next heading of the same or higher level, or the block's line.
  * @param {string} text
  * @param {string} sub
  * @returns {string | null}
@@ -183,15 +201,15 @@ export function section(text, sub) {
   return lines.slice(at, end).join('\n').trim();
 }
 
-// Every link to `oldName` written for `newName`: `[[old]]`, `[[old|x]]`, `[[old#h]]`, `![[old]]`, `[[dir/old]]`
-// and Markdown links `[x](dir/old.md)`, spaces raw or as %20. Names are without `.md` for notes, with the extension
-// otherwise. Returns [text, count].
 /**
+ * Every link to `oldName` written for `newName`: `[[old]]`, `[[old|x]]`, `[[old#h]]`, `![[old]]`, `[[dir/old]]`
+ * and Markdown links `[x](dir/old.md)`, spaces raw or as %20. Names are without `.md` for notes, with the extension
+ * otherwise. Returns [text, count].
  * @param {string} text
- * @param {any} oldName
- * @param {any} newName
+ * @param {string} oldName
+ * @param {string} newName
  * @param {boolean} [note=true]
- * @returns {(string | number)[]}
+ * @returns {[string, number]}
  */
 export function renameLinks(text, oldName, newName, note = true) {
   let n = 0;

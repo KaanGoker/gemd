@@ -17,8 +17,8 @@ const FILE_NAMES = {
   'file.embeds': 'Embeds',
 };
 
-// The id written the one standard way: bare names become `note.<name>`.
 /**
+ * The id written the one standard way: bare names become `note.<name>`.
  * @param {string} id
  * @returns {string}
  */
@@ -27,10 +27,10 @@ export const canon = id => {
   return /^(file|note|formula)\./.test(s) ? s : `note.${s}`;
 };
 
-// What a column header says: the `properties` displayName, else the file property's name, else the key.
 /**
+ * What a column header says: the `properties` displayName, else the file property's name, else the key.
  * @param {string} id
- * @param {Record<string, any>} [properties]
+ * @param {Record<string, { displayName?: unknown }>} [properties]
  * @returns {string}
  */
 export function label(id, properties = {}) {
@@ -42,8 +42,8 @@ export function label(id, properties = {}) {
   return FILE_NAMES[c] || c.replace(/^(note|formula)\./, '');
 }
 
-// The front matter key a column edits, or null when it is not a plain note property.
 /**
+ * The front matter key a column edits, or null when it is not a plain note property.
  * @param {string} id
  * @returns {string | null}
  */
@@ -52,8 +52,8 @@ export const editableKey = id => {
   return key && okKey(key) ? key : null;
 };
 
-// The expression that reads a property id.
 /**
+ * The expression that reads a property id.
  * @param {string} id
  * @returns {string}
  */

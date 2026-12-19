@@ -40,7 +40,11 @@ function blocks(state) {
       return false;
     },
   });
-  const inCode = pos => code.some(([a, b]) => pos >= a && pos <= b);
+  let c = 0; // code blocks and lines both come in order
+  const inCode = pos => {
+    while (c < code.length && code[c][1] < pos) c++;
+    return c < code.length && code[c][0] <= pos;
+  };
   const fm = frontMatterEnd(doc);
   for (let n = 1; n <= doc.lines; n++) {
     const l = doc.line(n);

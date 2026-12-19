@@ -6,6 +6,7 @@ import { fail, findNote, locate, notes } from './files.mjs';
 import { Doc, isFile, norm, open, plain, readRaw, save } from './doc.mjs';
 import { headings } from '../core/headings.mjs';
 import { join, relative } from 'node:path';
+import { isKanban } from '../core/kanban.mjs';
 import { commit } from './commit.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -32,12 +33,12 @@ function findHeading(doc, ref) {
   return { i, level: h.level, end: nextH ? nextH.line - 1 : doc.ls.length };
 }
 
-// One change that puts `text` at the end of the note, or at the end of the section under `heading`.
 /**
- * @param {any} doc
+ * One change that puts `text` at the end of the note, or at the end of the section under `heading`.
+ * @param {Doc} doc
  * @param {string} text
- * @param {string} heading
- * @returns {{ change: { from: any; to: any; insert: string; }; line: any; }}
+ * @param {string} [heading]
+ * @returns {{ change: Change; line: number; }}
  */
 export function appendChange(doc, text, heading) {
   const t = norm(text).replace(/\n+$/, '');
@@ -81,24 +82,24 @@ function newPath(p, what = 'path') {
   return v;
 }
 
-// locate() already checks the nearest existing folder and refuses broken symlinks; kept for the call sites.
 /**
+ * locate() already checks the nearest existing folder and refuses broken symlinks; kept for the call sites.
  * @param {string} root
- * @param {any} abs
+ * @param {string} abs
  * @returns {string}
  */
 export const guardNew = (root, abs) => locate(root, relative(root, abs));
 
 /**
  * @param {string} root
- * @returns {Map<any, any>}
+ * @returns {Map<string, string>}
  */
 export const lowerIndex = root => new Map(notes(root).map(n => [n.toLowerCase(), n]));
 
 /**
  * @param {string} root
- * @param {{ path?: any, content?: any, overwrite?: any }} [options]
- * @returns {{ path: any; created: boolean; overwritten: boolean; }}
+ * @param {{ path?: unknown, content?: unknown, overwrite?: boolean }} [options]
+ * @returns {{ path: string; created: boolean; overwritten: boolean; }}
  */
 export function createNote(root, { path, content = '', overwrite = false } = {}) {
   const p = newPath(path),
@@ -112,16 +113,19 @@ export function createNote(root, { path, content = '', overwrite = false } = {})
     );
   const target = exists || p,
     tabs = locate(root, target);
+  const old = exists ? readRaw(tabs) : null;
+  if (old !== null && isKanban(old.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')))
+    fail(`${exists} is a Kanban board; it is never replaced whole. Use the board tools to change it.`);
   let body = String(content ?? '');
   if (body && !body.endsWith('\n')) body += '\n';
-  commit([{ path: target, abs: tabs, root, before: exists ? readRaw(tabs) : null, after: body }]);
+  commit([{ path: target, abs: tabs, root, before: old, after: body }]);
   return { path: target, created: !exists, overwritten: !!exists };
 }
 
 /**
  * @param {string} root
- * @param {{ path?: any, text?: any, heading?: any }} [options]
- * @returns {{ path: any; line: any; heading: any; }}
+ * @param {{ path?: unknown, text?: string, heading?: string }} [options]
+ * @returns {{ path: string; line: number; heading: string | undefined; }}
  */
 export function appendToNote(root, { path, text, heading } = {}) {
   const n = open(root, path),
@@ -134,8 +138,8 @@ const hasHeadingAtOrAbove = (body, level) => headings(body).some(h => h.level <=
 
 /**
  * @param {string} root
- * @param {{ path?: any, heading?: any, new_body?: any }} [options]
- * @returns {object}
+ * @param {{ path?: unknown, heading?: unknown, new_body?: unknown }} [options]
+ * @returns {Record<string, unknown>}
  */
 export function replaceSection(root, { path, heading, new_body } = {}) {
   if (typeof new_body !== 'string') fail('new_body is required (use "" to empty the section).');
@@ -170,8 +174,8 @@ export function replaceSection(root, { path, heading, new_body } = {}) {
 
 /**
  * @param {string} root
- * @param {{ path?: any, anchor?: any, text?: any }} [options]
- * @returns {{ path: any; after_line: any; line: any; }}
+ * @param {{ path?: unknown, anchor?: unknown, text?: string }} [options]
+ * @returns {{ path: string; after_line: number; line: number; }}
  */
 export function insertAfterLine(root, { path, anchor, text } = {}) {
   if (typeof anchor !== 'string' || !anchor.trim()) fail('anchor is required: text of one existing line.');
@@ -200,8 +204,8 @@ export function insertAfterLine(root, { path, anchor, text } = {}) {
 
 /**
  * @param {string} root
- * @param {{ path?: any, old_text?: any, new_text?: any }} [options]
- * @returns {{ path: any; line: any; changed: boolean; }}
+ * @param {{ path?: unknown, old_text?: unknown, new_text?: unknown }} [options]
+ * @returns {{ path: string; line: number; changed: boolean; }}
  */
 export function replaceText(root, { path, old_text, new_text } = {}) {
   if (typeof old_text !== 'string' || !old_text) fail('old_text is required: the exact text to replace.');
@@ -244,8 +248,8 @@ function allFiles(root, dir = '') {
 
 /**
  * @param {string} root
- * @param {any} p
- * @returns {any}
+ * @param {string} p
+ * @returns {Record<string, any>} the parsed file, `{}` when it is missing or not an object
  */
 export const readJson = (root, p) => {
   try {
@@ -257,8 +261,8 @@ export const readJson = (root, p) => {
 
 /**
  * @param {string} root
- * @param {{ path?: any, new_path?: any }} [options]
- * @returns {object}
+ * @param {{ path?: unknown, new_path?: unknown }} [options]
+ * @returns {Record<string, unknown>}
  */
 export function renameNote(root, { path, new_path } = {}) {
   const note = findNote(root, path),

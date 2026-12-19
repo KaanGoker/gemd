@@ -2,6 +2,7 @@
 // VS Code side of the optional MCP approval mode: shows each pending agent edit of this vault
 // (proposal files in ~/.gemd/approvals/<hash>/, see mcp-commit.mjs) and writes the person's decision.
 const vscode = require('vscode');
+const { plain } = require('./safeText.js');
 const { approvalsDir, pending, decide } = require('../mcp/commit.mjs');
 
 const SCHEME = 'gemd-approval';
@@ -19,6 +20,7 @@ function register(ctx, every = 700) {
     asked = new Set();
   const uriOf = key => vscode.Uri.parse(`${SCHEME}:${encodeURI(key)}`);
 
+  /** @param {Proposal} p */
   async function showDiff(p) {
     let c = p.changes[0];
     if (p.changes.length > 1) {
@@ -27,7 +29,7 @@ function register(ctx, every = 700) {
         { placeHolder: 'Which file?' },
       );
       if (!pick) return;
-      c = /** @type {any} */ (pick).c;
+      c = pick.c;
     }
     const n = p.changes.indexOf(c),
       key = side => `/${p.id}/${n}/${side}/${c.path}`;
@@ -37,16 +39,17 @@ function register(ctx, every = 700) {
       'vscode.diff',
       uriOf(key('before')),
       uriOf(key('after')),
-      `${c.path} (agent edit, ${c.op})`,
+      plain(`${c.path} (agent edit, ${c.op})`),
     );
   }
 
+  /** @param {Proposal} p */
   async function ask(p) {
     const names = [...new Set(p.changes.map(c => c.path))],
       where = names.length === 1 ? names[0] : `${names[0]} and ${names.length - 1} more`;
     for (;;) {
       const pick = await vscode.window.showInformationMessage(
-        `Agent wants to edit ${where}: ${p.summary}`,
+        plain(`Agent wants to edit ${where}: ${p.summary}`),
         'Show diff',
         'Approve',
         'Reject',
@@ -78,4 +81,4 @@ function register(ctx, every = 700) {
   return { check, dir };
 }
 
-module.exports = { register, SCHEME };
+module.exports = { register };

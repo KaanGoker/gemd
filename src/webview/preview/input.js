@@ -31,8 +31,8 @@ export const clicks = EditorView.domEventHandlers({
 
 /**
  * @param {import("@codemirror/view").EditorView} view
- * @param {any} name
- * @param {any} link
+ * @param {string} name
+ * @param {string} link
  */
 export function pasted(view, name, link) {
   if (view) view.dispatch(view.state.replaceSelection(link || `![[${name}]]`));

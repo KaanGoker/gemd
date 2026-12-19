@@ -1,8 +1,8 @@
 {
   "name": "gemd-notes",
   "displayName": "Gemd: Obsidian Notes and Kanban for VS Code and Cursor",
-  "description": "Edit your Obsidian vault in VS Code and Cursor: live preview, wikilinks, backlinks, callouts, math and Kanban boards.",
-  "version": "2.1.0",
+  "description": "Open your Obsidian vault in VS Code and Cursor: live preview, Kanban boards, Bases, and a review of every AI agent edit.",
+  "version": "2.2.0",
   "publisher": "kaangoker",
   "author": {
     "name": "Kaan Goker"
@@ -17,6 +17,7 @@
     "type": "git",
     "url": "https://github.com/KaanGoker/gemd"
   },
+  "qna": "https://github.com/KaanGoker/gemd/issues",
   "bugs": {
     "url": "https://github.com/KaanGoker/gemd/issues"
   },
@@ -60,6 +61,20 @@
     "vscode": "^1.90.0"
   },
   "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In Restricted Mode notes, boards and bases open and can be edited. Images from the web are not loaded, Gemd's MCP server is not offered to agents, and the folder's own gemd.mcp.approveWrites and gemd.hiddenText.warn settings are ignored.",
+      "restrictedConfigurations": [
+        "gemd.mcp.approveWrites",
+        "gemd.hiddenText.warn"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "Notes, boards and bases open. The MCP server and the approval of agent edits need a folder on disk, and links and search cover only what the file system lets VS Code list."
+    }
+  },
   "contributes": {
     "customEditors": [
       {
@@ -335,8 +350,8 @@
       },
       {
         "id": "gemd.whatsNew",
-        "title": "What's new in Gemd 2.1",
-        "description": "Everything new in 2.1, 2.0 and 1.1, one step at a time, tried in a demo vault.",
+        "title": "What's new in Gemd 2.2",
+        "description": "Everything new in 2.2, 2.1, 2.0 and 1.1, one step at a time, tried in a demo vault.",
         "steps": [
           {
             "id": "gemd.new.open",
@@ -344,6 +359,54 @@
             "description": "Gemd has a clearer store name, asks once per vault whether notes should open in Gemd, and adds Open in Gemd to the Explorer menu. Start the tour in the demo vault, a small sample vault copied fresh for you.\n[Open Demo Vault](command:gemd.openDemo)",
             "media": {
               "markdown": "media/walkthrough/new/01-open.md"
+            }
+          },
+          {
+            "id": "gemd.new.props",
+            "title": "Properties form",
+            "description": "The front matter of a note is a compact table at the top: text, number, checkbox, date and list chips. Edit in place, add or remove a property, or press source for the YAML. Each edit changes one line.\n[Open Properties Demo.md](command:gemd.demoOpen?%5B%22Properties%20Demo.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/19-properties.md"
+            }
+          },
+          {
+            "id": "gemd.new.callouts",
+            "title": "Callouts that fold",
+            "description": "A minus after the type (`[!note]-`) starts a callout closed, a plus opens it. Fold with the arrow; only your view changes.\n[Open Callouts Demo.md](command:gemd.demoOpen?%5B%22Callouts%20Demo.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/20-callouts.md"
+            }
+          },
+          {
+            "id": "gemd.new.footnotes",
+            "title": "Footnotes",
+            "description": "`[^1]` is a superscript link with a hover preview. Click to jump to the definition and back. Inline `^[text]` notes work too.\n[Open Footnotes Demo.md](command:gemd.demoOpen?%5B%22Footnotes%20Demo.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/21-footnotes.md"
+            }
+          },
+          {
+            "id": "gemd.new.mermaid",
+            "title": "Mermaid diagrams",
+            "description": "A `mermaid` code block draws as a diagram in live preview and reading view, in your theme. A broken one shows its source and the error.\n[Open Mermaid Demo.md](command:gemd.demoOpen?%5B%22Mermaid%20Demo.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/22-mermaid.md"
+            }
+          },
+          {
+            "id": "gemd.new.keys",
+            "title": "Keyboard on boards",
+            "description": "Arrow keys move between cards and lists, Enter edits, Space ticks, Ctrl+arrows move a card, n adds one, Delete asks first.\n[Open Project Board.md](command:gemd.demoOpen?%5B%22Boards/Project%20Board.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/23-keys.md"
+            }
+          },
+          {
+            "id": "gemd.new.embeds",
+            "title": "Bases and notes embedded",
+            "description": "`![[Books.base#Shelf]]` draws a base inside a note. An embedded note updates as soon as it changes.\n[Open Embeds Demo.md](command:gemd.demoOpen?%5B%22Embeds%20Demo.md%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/new/24-embeds.md"
             }
           },
           {
@@ -487,8 +550,9 @@
     ]
   },
   "scripts": {
-    "build": "mkdir -p media/katex/fonts && cp node_modules/katex/dist/katex.min.css media/katex/ && cp node_modules/katex/dist/fonts/*.woff2 media/katex/fonts/ && esbuild src/host/extension.js --bundle --platform=node --external:vscode --outfile=dist/extension.js && esbuild src/webview/main.js --bundle --format=iife --minify --outfile=dist/webview.js && esbuild src/webview/graph.js --bundle --format=iife --minify --outfile=dist/graph.js && esbuild src/webview/base.js --bundle --format=iife --minify --outfile=dist/base.js && esbuild src/host/bases/worker.js --bundle --platform=node --outfile=dist/basesWorker.js && esbuild src/mcp/cli.mjs --bundle --platform=node --define:GEMD_VERSION=\\\"$npm_package_version\\\" --outfile=dist/mcp.js",
+    "build": "mkdir -p media/katex/fonts && cp node_modules/katex/dist/katex.min.css media/katex/ && cp node_modules/katex/dist/fonts/*.woff2 media/katex/fonts/ && esbuild src/host/extension.js --bundle --platform=node --external:vscode --outfile=dist/extension.js && esbuild src/webview/main.js --bundle --format=iife --minify --outfile=dist/webview.js && esbuild src/webview/graph.js --bundle --format=iife --minify --outfile=dist/graph.js && esbuild src/webview/base.js --bundle --format=iife --minify --outfile=dist/base.js && esbuild src/host/bases/worker.js --bundle --platform=node --outfile=dist/basesWorker.js && esbuild src/webview/mermaid/entry.js --bundle --format=iife --minify --legal-comments=none --outfile=dist/mermaid.js && esbuild src/mcp/cli.mjs --bundle --platform=node --define:GEMD_VERSION=\\\"$npm_package_version\\\" --outfile=dist/mcp.js",
     "lint": "eslint .",
+    "notices": "node scripts/notices.mjs",
     "typecheck": "tsc --noEmit -p jsconfig.json",
     "test": "node --test test/*.test.mjs",
     "package": "npm run build && vsce package --no-dependencies"
@@ -510,7 +574,8 @@
     "fast-check": "^5.0.1",
     "globals": "^15.15.0",
     "js-yaml": "^4.3.3",
-    "katex": "^0.16.11",
+    "katex": "^0.19.1",
+    "mermaid": "^13.0.0",
     "typescript": "^5.9.3"
   },
   "activationEvents": [

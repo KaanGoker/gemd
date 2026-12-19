@@ -48,6 +48,10 @@ const field = StateField.define({
   provide: f => [Prec.highest(EditorView.decorations.from(f)), EditorView.atomicRanges.of(v => v.state.field(f))],
 });
 
+// Is the hidden text warning on? Widgets that replace source text show the source when it is, and the text holds
+// some.
+export const hiddenWarn = () => enabled;
+
 /**
  * @returns {import("@codemirror/state").Extension}
  */
@@ -55,7 +59,7 @@ export const hiddenMarks = () => toggle.of(enabled ? field : []);
 
 /**
  * @param {import("@codemirror/view").EditorView} view
- * @param {any} on
+ * @param {boolean} on
  */
 export function setHiddenMarks(view, on) {
   enabled = on;
@@ -63,10 +67,10 @@ export function setHiddenMarks(view, on) {
 }
 
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-// For HTML built by `inline()`.
 /**
+ * For HTML built by `inline()`.
  * @param {string} html
- * @returns {any}
+ * @returns {string}
  */
 export const markHidden = html =>
   enabled ? wrapHidden(html, f => `<span class="cm-hidden" title="${esc(title(f))}">${esc(label(f))}</span>`) : html;

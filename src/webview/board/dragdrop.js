@@ -6,11 +6,11 @@ import { moveBlock } from './menus.js';
 import { edit } from './edit.js';
 import { isComplete } from './lanes.js';
 
-// `li` is the dragged list's index: is `at` that list or one of its sublists?
 /**
+ * `li` is the dragged list's index: is `at` that list or one of its sublists?
  * @param {Lane[]} lanes
- * @param {any} li
- * @param {any} at
+ * @param {number} li
+ * @param {number} at
  * @returns {boolean}
  */
 export const ownTree = (lanes, li, at) => at >= li && at < li + K.subtreeSize(lanes, li);
@@ -26,13 +26,14 @@ export const clearDrop = () => {
     o.classList.remove('over', 'drop-before', 'drop-after');
 };
 
-// A lane dropped before or after a lane takes its level; dropped into it, it becomes its last sublist.
 /**
+ * A lane dropped before or after a lane takes its level; dropped into it, it becomes its last sublist.
  * @param {Lane[]} lanes
- * @param {any} s
- * @returns {{ v: any; zone: string; }}
+ * @param {KanbanSettings} s
+ * @returns {Drag}
  */
 export function dropper(lanes, s) {
+  /** @type {Drag} */
   const drag = { v: null, zone: 'into' };
   drag.drop = (lane, li, before) => {
     const d = drag.v;

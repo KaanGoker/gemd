@@ -6,10 +6,13 @@ import { createInterface } from 'node:readline';
 import { ToolError } from './files.mjs';
 import { CommitError, setTool } from './commit.mjs';
 import { ALL_TOOLS as TOOLS } from './editTools.mjs';
+import { hiddenInResult } from './hiddenText.mjs';
 
 export const MODERN = '2026-07-28';
-export const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-export const VERSIONS = [MODERN, ...LEGACY];
+const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+// One message; far above any note, it keeps a broken client from filling the memory with parsed copies.
+export const MAX_LINE = 32 * 1024 * 1024;
+const VERSIONS = [MODERN, ...LEGACY];
 const PV = 'io.modelcontextprotocol/protocolVersion',
   CAPS = 'io.modelcontextprotocol/clientCapabilities';
 
@@ -22,7 +25,7 @@ const INSTRUCTIONS =
 /**
  * @param {string} root
  * @param {string} [version='0.0.0']
- * @returns {{ handle: (msg: any) => any; }}
+ * @returns {{ handle: (msg: unknown) => object | null; }}
  */
 export function createServer(root, version = '0.0.0') {
   const info = { name: 'gemd', title: 'Gemd vault', version };
@@ -50,8 +53,12 @@ export function createServer(root, version = '0.0.0') {
       };
     }
     // A note reads best as itself; everything else as JSON, also given as structured content.
-    const text = tool.name === 'read_note' ? data.content : JSON.stringify(data);
-    return { result: { content: [{ type: 'text', text }], structuredContent: data, isError: false } };
+    // Vault text can hide words from the person, whichever tool it came through; the warning goes in both forms.
+    if (!data.hidden_text) data = { ...data, ...hiddenInResult(data) };
+    const content = [{ type: 'text', text: tool.name === 'read_note' ? String(data.content) : JSON.stringify(data) }];
+    if (tool.name === 'read_note' && data.hidden_text)
+      content.push({ type: 'text', text: `Hidden text found by Gemd: ${JSON.stringify(data.hidden_text)}` });
+    return { result: { content, structuredContent: data, isError: false } };
   };
 
   // One request or notification in, its response (or null) out.
@@ -107,12 +114,12 @@ export function createServer(root, version = '0.0.0') {
   return { handle };
 }
 
-// Read messages from `input` line by line and write each answer as one line to `output`. Logs go to stderr only.
 /**
+ * Read messages from `input` line by line and write each answer as one line to `output`. Logs go to stderr only.
  * @param {string} root
- * @param {any} version
- * @param {any} [input=process.stdin]
- * @param {any} [output=process.stdout]
+ * @param {string} version
+ * @param {NodeJS.ReadableStream} [input=process.stdin]
+ * @param {NodeJS.WritableStream} [output=process.stdout]
  * @returns {import("node:readline").Interface}
  */
 export function serve(root, version, input = process.stdin, output = process.stdout) {
@@ -121,6 +128,8 @@ export function serve(root, version, input = process.stdin, output = process.std
   const lines = createInterface({ input, crlfDelay: Infinity });
   lines.on('line', line => {
     if (!line.trim()) return;
+    if (line.length > MAX_LINE)
+      return send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Message too large' } });
     let msg;
     try {
       msg = JSON.parse(line);

@@ -4,7 +4,7 @@
 const { locate } = require('../../mcp/files.mjs');
 
 /**
- * @param {any} path vault-relative path the webview sent
+ * @param {unknown} path vault-relative path the webview sent
  * @param {Set<string>} allowed paths of the notes the current views returned
  * @param {string | null} root the vault folder on disk, null when the workspace is not on a disk
  * @returns {string} the path, checked

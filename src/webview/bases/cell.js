@@ -43,20 +43,20 @@ function value(cell, api) {
   }
 }
 
-// Draw `cell` (column `col`, row `row`, raw property value `raw`) into `td`. A property cell edits on click; the
-// file name opens the note.
 /**
+ * Draw `cell` (column `col`, row `row`, raw property value `raw`) into `td`. A property cell edits on click; the
+ * file name opens the note.
  * @param {HTMLElement} td
- * @param {any} cell
- * @param {any} col
- * @param {any} row
- * @param {any} raw
- * @param {{ open(path: string): void, set(path: string, key: string, payload: any): void }} api
+ * @param {import('../../core/bases/cells.mjs').Cell} cell
+ * @param {import('../../core/bases/run.mjs').Column} col
+ * @param {import('../../core/bases/run.mjs').Row} row
+ * @param {PropValue} raw
+ * @param {Pick<BaseApi, 'open' | 'set'>} api
  */
 export function drawCell(td, cell, col, row, raw, api) {
   td.replaceChildren();
   if (NAME_COLUMNS.has(col.id)) {
-    const a = el('a', 'bs-link bs-name', col.id === 'file.path' ? cell.v : row.title);
+    const a = el('a', 'bs-link bs-name', col.id === 'file.path' ? String(cell.v) : row.title);
     a.onclick = e => {
       e.stopPropagation();
       api.open(row.path);

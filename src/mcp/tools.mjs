@@ -4,8 +4,8 @@ import { backlinks, readNote, searchNotes } from './notes.mjs';
 import { addCard, listBoards, moveCard, readBoard, setCardDone } from './boards.mjs';
 
 /**
- * @param {any} description
- * @returns {{ type: string; description: any; }}
+ * @param {string} description
+ * @returns {{ type: string; description: string; }}
  */
 export const str = description => ({ type: 'string', description });
 
@@ -22,10 +22,15 @@ export const CARD = {
 
 export const RO = { readOnlyHint: true, openWorldHint: false };
 
+// Tools that only add text.
 export const RW = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+// Tools that change or replace what is there; a client may ask the person before it runs one.
+export const CHANGES = { ...RW, destructiveHint: true };
 
-// The tool list: name, schema, annotations and handler, in the order tools/list returns them.
-/** @type {Tool[]} */
+/**
+ * The tool list: name, schema, annotations and handler, in the order tools/list returns them.
+ * @type {Tool[]}
+ */
 export const TOOLS = [
   {
     name: 'search_notes',
@@ -117,7 +122,7 @@ export const TOOLS = [
   {
     name: 'move_card',
     title: 'Move a card',
-    annotations: RW,
+    annotations: CHANGES,
     run: moveCard,
     description:
       'Move a card (with its subtasks) to another list or position on the same board. Only the card lines move. A list marked complete ticks the card.',
@@ -139,16 +144,18 @@ export const TOOLS = [
   },
   {
     name: 'set_card_done',
-    title: 'Tick or untick a card',
-    annotations: { ...RW, idempotentHint: true },
+    title: 'Tick or untick a card or subtask',
+    annotations: { ...CHANGES, idempotentHint: true },
     run: setCardDone,
-    description: 'Mark a card done ([x]) or not done ([ ]). Only the checkbox character changes.',
+    description:
+      'Mark a card, or one subtask under it, done ([x]) or not done ([ ]). Only the checkbox character changes.',
     inputSchema: {
       type: 'object',
       properties: {
         board: BOARD,
         ...CARD,
         list: str('Optional list the card is in (needed with card_index).'),
+        subtask: str('Optional text of a subtask under the card: ticks that line and leaves the card as it is.'),
         done: { type: 'boolean', description: 'true to tick, false to untick.' },
       },
       required: ['board', 'done'],

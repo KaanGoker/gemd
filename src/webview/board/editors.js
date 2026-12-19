@@ -6,12 +6,12 @@ import { ui } from './state.js';
 import { edit, redraw } from './edit.js';
 import { root, text, today, vscode } from '../shared.js';
 
-// A textarea in place of `anchor`; Enter commits, Shift+Enter is a new line, Esc or an empty value cancels.
 /**
- * @param {any} anchor
- * @param {any} value
- * @param {any} placeholder
- * @param {any} commit
+ * A textarea in place of `anchor`; Enter commits, Shift+Enter is a new line, Esc or an empty value cancels.
+ * @param {HTMLElement} anchor
+ * @param {string} value
+ * @param {string} placeholder
+ * @param {(value: string) => void} commit
  * @param {number} [rows=2]
  */
 export function inputIn(anchor, value, placeholder, commit, rows = 2) {
@@ -78,26 +78,26 @@ export function noteFromCard(card) {
   vscode.postMessage({ type: 'newNote', name: link.name });
 }
 
-// A new card at `pos` (an offset at a line start) inside `lane`, typed in place of the lane's add button.
 /**
+ * A new card at `pos` (an offset at a line start) inside `lane`, typed in place of the lane's add button.
  * @param {Lane} lane
- * @param {any} pos
+ * @param {number} pos
  */
 export function adder(lane, pos) {
-  const btn = root.querySelector(`.lane[data-start="${lane.start}"] .add`);
+  const btn = /** @type {HTMLElement | null} */ (root.querySelector(`.lane[data-start="${lane.start}"] .add`));
   if (btn) inputIn(btn, '', 'Card title, Enter to add, Esc to cancel', v => edit(K.insertCard(pos, v)));
 }
 
 /**
- * @param {any} node
+ * @param {HTMLElement} node the element the editor replaces
  * @param {Card} card
  */
 export function editCard(node, card) {
   inputIn(node, K.cardSource(text, card), '', v => edit(K.editCard(text, card, v)), Math.max(2, card.subs.length + 2));
 }
 
-// Edit list: name plus Obsidian's "mark cards in this list as complete" switch.
 /**
+ * Edit list: name plus Obsidian's "mark cards in this list as complete" switch.
  * @param {HTMLElement} title
  * @param {Lane} lane
  */
@@ -133,10 +133,11 @@ export function editLane(title, lane) {
       redraw();
     }
   };
-  form.onfocusout = () =>
+  form.addEventListener('focusout', () =>
     setTimeout(() => {
       if (!form.contains(document.activeElement)) save();
-    });
+    }),
+  );
   form.append(name, label);
   title.replaceWith(form);
   name.focus();

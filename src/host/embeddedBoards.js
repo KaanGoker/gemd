@@ -5,8 +5,9 @@ const { readText, replaceEdit } = require('./workspace.js');
 
 /**
  * @param {import("vscode").WebviewPanel} panel
- * @param {any} enqueue
- * @returns {object}
+ * @param {(fn: () => Promise<unknown>) => void} enqueue
+ * @returns {{ text(uri: import("vscode").Uri): Promise<string>, add(name: string, uri: import("vscode").Uri): void,
+ *   changed(uri: import("vscode").Uri): void, edit(m: Extract<ToHost, { type: 'boardEdit' }>): void, flush(): void }}
  */
 function embeddedBoards(panel, enqueue) {
   const boards = new Map(),

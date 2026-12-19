@@ -4,9 +4,9 @@
 import { WidgetType } from '@codemirror/view';
 import { mountBase } from '../bases/mount.js';
 
-// The text of the ```base fence at doc positions `from`..`to`, or null when the block is not a base.
 /**
- * @param {any} doc a CodeMirror document
+ * The text of the ```base fence at doc positions `from`..`to`, or null when the block is not a base.
+ * @param {import("@codemirror/state").Text} doc
  * @param {number} from
  * @param {number} to
  * @returns {string | null}

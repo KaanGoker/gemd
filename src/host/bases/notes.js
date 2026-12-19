@@ -23,8 +23,8 @@ async function record(path) {
   }
 }
 
-// Every note of the vault as a record.
 /**
+ * Every note of the vault as a record.
  * @returns {Promise<import('../../core/bases/note.mjs').BaseNote[]>}
  */
 async function loadNotes() {
@@ -47,8 +47,8 @@ async function loadNotes() {
   return paths.map(p => records.get(p)).filter(Boolean);
 }
 
-// Something changed at `uri`: its record is read again next time, and the open bases refresh shortly.
 /**
+ * Something changed at `uri`: its record is read again next time, and the open bases refresh shortly.
  * @param {import("vscode").Uri} uri
  */
 function touch(uri) {
@@ -69,8 +69,8 @@ function onNotesChanged(f) {
   return { dispose: () => listeners.delete(f) };
 }
 
-// Watchers that keep the records current: files on disk, and notes edited in an open editor.
 /**
+ * Watchers that keep the records current: files on disk, and notes edited in an open editor.
  * @returns {import("vscode").Disposable[]}
  */
 function watchNotes() {

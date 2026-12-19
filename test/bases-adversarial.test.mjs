@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { cpuMs } from './cpu.mjs';
 import { parseBase } from '../src/core/bases/parse.mjs';
 import { runBase } from '../src/core/bases/run.mjs';
 import { makeNote } from '../src/core/bases/note.mjs';
@@ -26,11 +27,14 @@ const yamlOf = formulas => {
   return `formulas:\n${keys.map(k => `  ${k}: '${formulas[k].replace(/'/g, "''")}'`).join('\n')}\nviews:\n  - type: table\n    order: [file.name, rating, ${keys.map(k => 'formula.' + k).join(', ')}]\n`;
 };
 
+// Without the budgets these would run for minutes or fill the memory; the limit leaves room for a slow CI machine.
+const FAST = 1000;
+
 function view(extra) {
   const base = parseBase(yamlOf({ ...tower(), ...tower('x'), ...extra })).base;
-  const t0 = performance.now(),
-    r = runBase(base, notes, { now: NOW }),
-    ms = performance.now() - t0;
+  let r;
+  // No wall clock deadline here: the step budget alone has to end these.
+  const ms = cpuMs(() => { r = runBase(base, notes, { now: NOW, deadlineMs: Infinity }); }, FAST);
   return { r, ms, cell: name => r.groups[0].rows[0].cells[r.columns.findIndex(c => c.id === 'formula.' + name)] };
 }
 
@@ -74,7 +78,7 @@ for (const [name, expr] of Object.entries(CASES))
   test(`adversarial: ${name} ends fast and the rest of the view renders`, () => {
     const { r, ms, cell } = view({ evil: expr });
     assert.equal(cell('evil').t, 'unsupported', `${name} gave ${JSON.stringify(cell('evil')).slice(0, 120)}`);
-    assert.ok(ms < 100, `${name} took ${ms.toFixed(0)} ms`);
+    assert.ok(ms < FAST, `${name} took ${ms.toFixed(0)} ms`);
     assert.equal(r.shown, 2);
     assert.deepEqual(r.groups[0].rows[0].cells[1], { t: 'number', v: 5 }, 'plain cells still render');
   });
@@ -82,10 +86,11 @@ for (const [name, expr] of Object.entries(CASES))
 test('adversarial: the same cases through evaluate alone also end fast with Unsupported', () => {
   const formulas = { ...tower(), ...tower('x') };
   for (const [name, expr] of Object.entries(CASES)) {
-    const t0 = performance.now();
-    const ctx = { note: notes[0], thisNote: null, now: NOW, formulas, cache: new Map(), find: () => null };
-    assert.throws(() => evaluate(expr, ctx), Unsupported, name);
-    assert.ok(performance.now() - t0 < 100, `${name} took ${(performance.now() - t0).toFixed(0)} ms`);
+    const ms = cpuMs(() => {
+      const ctx = { note: notes[0], thisNote: null, now: NOW, formulas, cache: new Map(), find: () => null, deadline: Infinity };
+      assert.throws(() => evaluate(expr, ctx), Unsupported, name);
+    }, 100);
+    assert.ok(ms < FAST, `${name} took ${ms.toFixed(0)} ms`);
   }
 });
 

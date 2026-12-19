@@ -3,6 +3,7 @@
 import { foldedRanges, unfoldEffect } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { headings, outlineTree } from '../core/headings.mjs';
+import { WIKI_LINK } from '../core/links.mjs';
 import { vscode, text } from './shared.js';
 
 let panel = null,
@@ -17,13 +18,13 @@ const closed = new Set(); // outline branches the user folded, by `level:text#n`
 // Heading text as it reads, without Markdown marks.
 const plain = s =>
   s
-    .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, t, a) => a || t)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(WIKI_LINK, (_, bang, t, a) => bang + (a || t))
+    .replace(/!?\[([^[\]]*)\]\((?:[^)\]]|\](?!\())*\)/g, '$1')
     .replace(/(\*\*|__|\*|_|~~|==|`)(.+?)\1/g, '$2');
 
 /**
- * @param {any} open
- * @param {any} btn
+ * @param {boolean} open
+ * @param {HTMLElement} btn
  */
 export function outlinePanel(open, btn) {
   on = open;
@@ -41,9 +42,9 @@ export function outlinePanel(open, btn) {
   apply();
 }
 
-// The editor shows the outline; the board does not.
 /**
- * @param {any} v
+ * The editor shows the outline; the board does not.
+ * @param {import("@codemirror/view").EditorView | null} v
  */
 export function setOutlineView(v) {
   view = v;

@@ -6,17 +6,17 @@ const path = require('path');
 const { exists, readText, rel } = require('./workspace.js');
 const { vaultIndex } = require('./vaultIndex.js');
 
-// Like Obsidian: `Pasted image YYYYMMDDHHmmss.png` in the attachment folder of `.obsidian/app.json`, next to the note
-// when none is set. Returns the file name and the embed to insert, written the way app.json asks (`newLinkFormat`,
-// `useMarkdownLinks`).
 /**
- * @param {any} note
- * @param {any} ext
- * @param {any} data
- * @returns {Promise<{ name: string; link: string; }>}
+ * Like Obsidian: `Pasted image YYYYMMDDHHmmss.png` in the attachment folder of `.obsidian/app.json`, next to the note
+ * when none is set. Returns the file name and the embed to insert, written the way app.json asks (`newLinkFormat`,
+ * `useMarkdownLinks`), or null for an extension that is not an image.
+ * @param {import("vscode").Uri} note
+ * @param {string} ext
+ * @param {string} data the image, base64
+ * @returns {Promise<{ name: string; link: string; } | null>}
  */
 async function pasteImage(note, ext, data) {
-  if (!/^[a-z0-9]{2,5}$/.test(ext)) return null;
+  if (!/^(png|jpg|gif|webp|svg|bmp|avif|apng|tiff|heic|heif)$/.test(ext)) return null;
   const root = vscode.workspace.getWorkspaceFolder?.(note)?.uri;
   let dir = vscode.Uri.joinPath(note, '..'),
     app = {};

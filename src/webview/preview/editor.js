@@ -18,9 +18,13 @@ import { toHost } from './hostSync.js';
 import { foldsToHost, restoreFolds } from './folding.js';
 import { hiddenMarks } from '../hiddenView.js';
 import { reviewExtension } from '../review.js';
+import { cursorBelowProps, propsForm } from './propsForm.js';
+import { calloutFold } from './calloutFold.js';
+import { footnotes } from './footnotes.js';
+import { mermaidField } from './mermaidBlock.js';
 
 /**
- * @param {any} [folds]
+ * @param {number[]} [folds]
  * @returns {EditorView}
  */
 export function showEditor(folds = []) {
@@ -52,6 +56,10 @@ export function showEditor(folds = []) {
         readingMode.of([]),
         livePreview,
         blockField,
+        propsForm,
+        calloutFold,
+        footnotes,
+        mermaidField,
         clicks,
         toHost,
         foldsToHost,
@@ -61,6 +69,7 @@ export function showEditor(folds = []) {
     }),
   });
   restoreFolds(view, folds);
+  cursorBelowProps(view);
   view.focus();
   return view;
 }

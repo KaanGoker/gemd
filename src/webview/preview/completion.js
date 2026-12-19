@@ -1,13 +1,14 @@
 // @ts-check
 // `[[` offers every note name in the workspace; picking one closes the link unless `]]` is already there.
 
+/** @type {string[]} */
 let names = [],
   mdLinks = false;
 
-// `[[` offers every note name in the workspace; picking one closes the link unless `]]` is already there.
 /**
- * @param {any} ctx
- * @returns {object}
+ * `[[` offers every note name in the workspace; picking one closes the link unless `]]` is already there.
+ * @param {import("@codemirror/autocomplete").CompletionContext} ctx
+ * @returns {import("@codemirror/autocomplete").CompletionResult | null}
  */
 export function wikiComplete(ctx) {
   const m = ctx.matchBefore(/\[\[[^\]|#\n]*/);
@@ -29,8 +30,8 @@ export function wikiComplete(ctx) {
 }
 
 /**
- * @param {any} n
- * @param {any} md
+ * @param {string[]} n
+ * @param {boolean} md Markdown links instead of wikilinks
  */
 export const setNames = (n, md) => {
   names = n;

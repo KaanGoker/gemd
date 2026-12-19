@@ -46,8 +46,8 @@ function card(result, row, api) {
 }
 
 /**
- * @param {any} result
- * @param {any} api
+ * @param {import('../../core/bases/run.mjs').BaseResult} result
+ * @param {BaseApi} api
  * @param {Set<string>} folded
  * @returns {HTMLElement}
  */

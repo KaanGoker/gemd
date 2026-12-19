@@ -2,10 +2,12 @@
 // DOM helpers of the board: element builder and the line icons.
 
 /**
- * @param {any} tag
- * @param {any} cls
- * @param {any} txt
- * @returns {any}
+ * A new element with a class and a text.
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag
+ * @param {string | null} [cls]
+ * @param {string | null} [txt]
+ * @returns {HTMLElementTagNameMap[K]}
  */
 export const el = (tag, cls, txt) => {
   const e = document.createElement(tag);
@@ -51,17 +53,17 @@ const ICONS = {
 };
 
 /**
- * @param {any} name
+ * @param {string} name
  * @returns {string}
  */
 export const icon = name =>
   `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
 
 /**
- * @param {any} name
+ * @param {string} name
  * @param {string} title
  * @param {string} [cls='icon-btn']
- * @returns {any}
+ * @returns {HTMLButtonElement}
  */
 export const iconBtn = (name, title, cls = 'icon-btn') => {
   const b = el('button', cls);

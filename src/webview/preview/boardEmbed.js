@@ -8,16 +8,19 @@ import { toEdits, embedLanes } from '../../core/embed.mjs';
 import { vscode, inline } from '../shared.js';
 import { el } from '../board/dom.js';
 
-const texts = new Map(),
-  drawn = new WeakMap();
+/** @type {Map<string, string>} */
+const texts = new Map();
+/** @type {WeakMap<HTMLElement, string>} */
+const drawn = new WeakMap();
 let drag = null;
 
-const bodies = name => [...document.querySelectorAll(`[data-embed="${CSS.escape(name)}"]`)];
+const bodies = name =>
+  /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`[data-embed="${CSS.escape(name)}"]`)]);
 
-// Keep the board text of embed `name`; true when it differs from the text kept before.
 /**
- * @param {any} name
- * @param {any} t
+ * Keep the board text of embed `name`; true when it differs from the text kept before.
+ * @param {string} name
+ * @param {string} t
  * @returns {boolean}
  */
 export function setBoardText(name, t) {
@@ -131,10 +134,10 @@ function drop(name, lane, before, s) {
 
 const path = l => (l.parent ? path(l.parent) + ' / ' : '') + l.title;
 
-// Draw board `name` into `body`. A body with an open card input is left alone until the input ends (`force`).
 /**
- * @param {any} body
- * @param {any} name
+ * Draw board `name` into `body`. A body with an open card input is left alone until the input ends (`force`).
+ * @param {HTMLElement} body
+ * @param {string} name
  * @param {boolean} [force=false]
  */
 export function renderBoard(body, name, force = false) {
@@ -169,7 +172,7 @@ export function renderBoard(body, name, force = false) {
       }
     };
     col.ondragleave = e => {
-      if (!col.contains(e.relatedTarget)) col.classList.remove('kb-over');
+      if (!col.contains(/** @type {Node | null} */ (e.relatedTarget))) col.classList.remove('kb-over');
     };
     col.ondrop = e => {
       e.preventDefault();
@@ -182,7 +185,7 @@ export function renderBoard(body, name, force = false) {
   body.replaceChildren(wrap);
   wrap.scrollLeft = keep;
   for (const c of s['tag-colors'] || [])
-    for (const t of body.querySelectorAll('.tag')) {
+    for (const t of /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('.tag'))) {
       if (t.textContent === c.tagKey)
         Object.assign(t.style, { color: c.color || '', background: c.backgroundColor || '' });
     }

@@ -1,16 +1,16 @@
 // @ts-check
 // Like Obsidian's "Automatically update internal links": a rename or move rewrites the links that meant the moved file.
+// Only the link paths change.
 const V = require('../core/vault.mjs');
 const path = require('path');
 const vscode = require('vscode');
 const { abs, appConfig, isDir, readText, rel, vaultRoot } = require('./workspace.js');
 const { vaultIndex } = require('./vaultIndex.js');
 
-// Like Obsidian's "Automatically update internal links": after a rename or move (of a file or a folder), links that
-// meant a moved file, and relative links inside a moved note, are rewritten where they no longer find it; only the link
-// paths change.
 /**
- * @param {any} files
+ * After a rename or move (of a file or a folder), links that meant a moved file, and relative links inside a moved
+ * note, are rewritten where they no longer find it.
+ * @param {readonly { oldUri: import("vscode").Uri, newUri: import("vscode").Uri }[]} files
  * @returns {Promise<void>}
  */
 async function updateLinks(files) {

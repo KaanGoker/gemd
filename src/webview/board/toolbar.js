@@ -8,10 +8,9 @@ import { root, text, vscode } from '../shared.js';
 import { edit, redraw } from './edit.js';
 import { menu } from './menu.js';
 
-// Toolbar like Obsidian's: add list, archive completed cards, switch to text, search, view.
 /**
- * @param {any} toggleMode
- * @returns {{ outline: any; show(kanban: any, board: any): void; }}
+ * @param {() => void} toggleMode
+ * @returns {{ outline: HTMLButtonElement; show(kanban: boolean, board: boolean): void; }}
  */
 export function toolbar(toggleMode) {
   const box = document.getElementById('bar');
@@ -70,7 +69,7 @@ export function toolbar(toggleMode) {
       ...(['list', 'table', 'tasks'].includes(K.settings(text)['kanban-plugin'])
         ? []
         : [
-            [
+            /** @type {MenuItem} */ ([
               'rows',
               ui.swim ? 'Hide swim lanes' : 'Swim lanes by tag',
               () => {
@@ -78,7 +77,7 @@ export function toolbar(toggleMode) {
                 vscode.postMessage({ type: 'swimState', on: ui.swim });
                 redraw();
               },
-            ],
+            ]),
           ]),
       [
         'archive',

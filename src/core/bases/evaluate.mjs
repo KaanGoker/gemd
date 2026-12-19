@@ -25,7 +25,7 @@ const trees = new Map();
  * @param {string} src
  * @returns {import('./expr.mjs').Node}
  */
-export function treeOf(src) {
+function treeOf(src) {
   let t = trees.get(src);
   if (!t) {
     try {
@@ -40,12 +40,12 @@ export function treeOf(src) {
   return t;
 }
 
-// A stored property value as an expression sees it: ISO dates become dates, "[[Note]]" becomes a link.
 /**
- * @param {any} v
- * @returns {any}
+ * A stored property value as an expression sees it: ISO dates become dates, "[[Note]]" becomes a link.
+ * @param {PropValue | undefined} v
+ * @returns {BValue}
  */
-export function fromProp(v) {
+function fromProp(v) {
   if (Array.isArray(v)) return v.map(fromProp);
   if (typeof v !== 'string') return v ?? null;
   const l = /^\[\[([^\]|]+)(?:\|([^\]]*))?\]\]$/.exec(v.trim());
@@ -263,12 +263,11 @@ function step(node, env) {
   }
 }
 
-// Evaluate `src` for `ctx.note`. ctx: { note, thisNote, now, formulas, cache: Map, find(name, from), total? }.
-// Throws Unsupported, nothing else.
 /**
+ * Evaluate `src` for `ctx.note`. Throws Unsupported, nothing else.
  * @param {string | import('./expr.mjs').Node} src
- * @param {any} ctx
- * @returns {any}
+ * @param {EvalContext} ctx
+ * @returns {BValue}
  */
 export function evaluate(src, ctx) {
   try {

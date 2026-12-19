@@ -17,15 +17,20 @@ const exists = async u => {
 };
 const showTour = () => vscode.commands.executeCommand('workbench.action.openWalkthrough', TOUR, false);
 
+const demoCopy = ctx => vscode.Uri.joinPath(ctx.globalStorageUri, 'demo-vault');
+// Only the copy Gemd made: a marker file alone proves nothing, any vault can carry one. Windows may write the drive
+// letter in either case.
+const isDemoCopy = (ctx, root) => root?.path.toLowerCase() === demoCopy(ctx).path.toLowerCase();
+
 // The open folder when it is a demo vault copy, else undefined.
-async function demoRoot() {
+async function demoRoot(ctx) {
   const root = vscode.workspace.workspaceFolders?.[0]?.uri;
-  return root && (await exists(vscode.Uri.joinPath(root, DEMO_MARK))) ? root : undefined;
+  return isDemoCopy(ctx, root) && (await exists(vscode.Uri.joinPath(root, DEMO_MARK))) ? root : undefined;
 }
 
 // A fresh copy of media/demo-vault in the extension's global storage, dates filled in, opened in a new window.
 async function openDemo(ctx) {
-  const dest = vscode.Uri.joinPath(ctx.globalStorageUri, 'demo-vault');
+  const dest = demoCopy(ctx);
   try {
     await vscode.workspace.fs.delete(dest, { recursive: true, useTrash: false });
   } catch {
@@ -44,7 +49,7 @@ async function openDemo(ctx) {
 }
 
 async function needDemo(ctx) {
-  const root = await demoRoot();
+  const root = await demoRoot(ctx);
   if (root) return root;
   const pick = await vscode.window.showInformationMessage(
     'This step works in the Gemd demo vault. Open it in a new window?',
@@ -93,7 +98,7 @@ async function register(ctx) {
     vscode.commands.registerCommand('gemd.demoOpen', file => demoOpen(ctx, file)),
     vscode.commands.registerCommand('gemd.demoChange', () => demoChange(ctx)),
   );
-  if (ctx.globalState.get('gemd.demoTour') && (await demoRoot())) {
+  if (ctx.globalState.get('gemd.demoTour') && (await demoRoot(ctx))) {
     await ctx.globalState.update('gemd.demoTour', false);
     return showTour();
   }
@@ -108,4 +113,4 @@ async function register(ctx) {
   if (pick === 'Show me') showTour();
 }
 
-module.exports = { register };
+module.exports = { isDemoCopy, register };

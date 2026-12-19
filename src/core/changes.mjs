@@ -51,9 +51,9 @@ function back(trace, D, x, y) {
 }
 
 /**
- * @param {any} base
- * @param {any} cur
- * @returns {{ fromLine: number; toLine: number; oldFrom: number; oldLines: any; newLines: any; }[]}
+ * @param {string} base
+ * @param {string} cur
+ * @returns {Hunk[]}
  */
 export function diff(base, cur) {
   if (base === cur) return [];
@@ -80,7 +80,7 @@ export function diff(base, cur) {
 }
 
 /**
- * @param {any} h
+ * @param {Hunk} h
  * @returns {string}
  */
 export const kind = h => (!h.oldLines.length ? 'add' : !h.newLines.length ? 'delete' : 'change');
@@ -91,11 +91,11 @@ const starts = lines => {
   return s;
 };
 
-// The one {from, to, insert} edit on `cur` that puts the old lines of `h` back; the rest of the text is untouched.
 /**
- * @param {any} cur
- * @param {any} h
- * @returns {{ from: number; to: number; insert: any; } | { from: any; to: any; insert: string; }}
+ * The one edit on `cur` that puts the old lines of `h` back; the rest of the text is untouched.
+ * @param {string} cur
+ * @param {Hunk} h
+ * @returns {Change}
  */
 export function revertHunk(cur, h) {
   const lines = cur.split('\n'),
@@ -112,14 +112,13 @@ export function revertHunk(cur, h) {
     : { from: cur.length, to: cur.length, insert: '\n' + old };
 }
 
-// The baseline after the user's own edit `changes` ({from, to, insert} on `cur`, not overlapping): an edit inside
-// lines that match the baseline happens there too; an edit touching outside-changed lines leaves it, so they stay
-// marked.
 /**
- * @param {any} base
- * @param {any} cur
+ * The baseline after the user's own edit `changes` (on `cur`, not overlapping): an edit inside lines that match the
+ * baseline happens there too; an edit touching outside-changed lines leaves it, so they stay marked.
+ * @param {string} base
+ * @param {string} cur
  * @param {Change[]} changes
- * @returns {Change[]}
+ * @returns {string} the new baseline
  */
 export function carry(base, cur, changes) {
   const sorted = [...changes].sort((x, y) => y.from - x.from);
@@ -152,12 +151,12 @@ export function carry(base, cur, changes) {
   return base;
 }
 
-// Board cards (by `start` in `cur`) that are new or different since `base`: a card counts as seen when the same card
-// text sat in a list of the same name then, so a card moved to another list or edited is marked, a reorder is not.
 /**
- * @param {any} base
- * @param {any} cur
- * @returns {Set<any>}
+ * Board cards (by `start` in `cur`) that are new or different since `base`: a card counts as seen when the same card
+ * text sat in a list of the same name then, so a card moved to another list or edited is marked, a reorder is not.
+ * @param {string} base
+ * @param {string} cur
+ * @returns {Set<number>}
  */
 export function changedCards(base, cur) {
   const path = l => (l.parent ? path(l.parent) + '\n' : '') + (l.archive ? '*** ' : '') + l.title;

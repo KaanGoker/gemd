@@ -9,8 +9,8 @@ import { inline, text } from '../shared.js';
 
 /**
  * @param {Lane[]} lanes
- * @param {any} s
- * @returns {any}
+ * @param {KanbanSettings} s
+ * @returns {HTMLElement}
  */
 export function tableView(lanes, s) {
   const wrap = el('div', 'table-view');

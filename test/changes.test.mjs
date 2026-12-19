@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { cpuMs } from './cpu.mjs';
 import { diff, kind, revertHunk, carry, changedCards } from '../src/core/changes.mjs';
 import { apply, parse } from '../src/core/kanban.mjs';
 
@@ -86,9 +87,8 @@ test('a big file with a few changes diffs quickly and exactly', () => {
   const base = lines.join('\n');
   const next = [...lines];
   next[10] = 'changed'; next.splice(15000, 0, 'added'); next.splice(19990, 1);
-  const t = Date.now();
-  const h = diff(base, next.join('\n'));
-  assert.ok(Date.now() - t < 500);
+  let h;
+  assert.ok(cpuMs(() => { h = diff(base, next.join('\n')); }, 500) < 500);
   assert.deepEqual(h.map(kind), ['change', 'add', 'delete']);
 });
 

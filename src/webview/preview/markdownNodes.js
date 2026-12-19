@@ -6,10 +6,11 @@ import { FoldArrow } from './folding.js';
 import { CODE, hide } from './syntax.js';
 import { Img } from './images.js';
 import { Check, TextWidget } from './widgets.js';
+import { calloutHead } from '../../core/callouts.mjs';
 
 /**
- * @param {any} ctx
- * @param {any} node
+ * @param {DecorationContext} ctx
+ * @param {import("@lezer/common").SyntaxNodeRef} node
  * @returns {boolean}
  */
 export function nodeDecorations(ctx, node) {
@@ -109,14 +110,14 @@ export function nodeDecorations(ctx, node) {
     case 'Blockquote': {
       const first = doc.lineAt(node.from),
         last = doc.lineAt(node.to);
-      const c = /^>\s*\[!(\w+)\][+-]?\s*(.*)$/.exec(first.text);
+      const c = calloutHead(first.text);
       for (let n = first.number; n <= last.number; n++) {
         const l = doc.line(n);
         if (!l.text.startsWith('>')) continue;
         line(
           l.from,
           c
-            ? `cm-callout cm-callout-${c[1].toLowerCase()}${n === first.number ? ' cm-callout-first' : ''}`
+            ? `cm-callout cm-callout-${c.type.toLowerCase()}${n === first.number ? ' cm-callout-first' : ''}`
             : 'cm-quote',
         );
         if (!active.has(n)) add(l.from, l.from + (l.text.startsWith('> ') ? 2 : 1), hide);
@@ -124,13 +125,13 @@ export function nodeDecorations(ctx, node) {
       if (c && !on) {
         const s = first.from + first.text.indexOf('[!'),
           e = first.from + first.text.indexOf(']', s - first.from) + 1;
-        const label = c[1][0].toUpperCase() + c[1].slice(1);
+        const label = c.type[0].toUpperCase() + c.type.slice(1);
         add(
           s,
-          Math.min(e + (c[2] ? 1 : 0), first.to),
-          Decoration.replace({ widget: new TextWidget(c[2] ? '' : label, 'cm-callout-title') }),
+          Math.min(e + c.marker + (c.title ? 1 : 0), first.to),
+          Decoration.replace({ widget: new TextWidget(c.title ? '' : label, 'cm-callout-title') }),
         );
-        if (c[2]) add(e, first.to, Decoration.mark({ class: 'cm-callout-title' }));
+        if (c.title) add(e + c.marker + 1, first.to, Decoration.mark({ class: 'cm-callout-title' }));
       }
       return;
     }

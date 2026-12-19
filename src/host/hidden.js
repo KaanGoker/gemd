@@ -9,11 +9,12 @@ const { findHidden, hiddenMessage } = require('../core/hidden.mjs');
 const on = () => vscode.workspace.getConfiguration('gemd').get('hiddenText.warn', true);
 const isNote = doc => /\.md$/i.test(doc.uri.path) && doc.uri.scheme !== 'git';
 
+// VS Code shows 1,000 per file; more only costs time.
 function diagnostics(text) {
-  return findHidden(text).map(f => {
+  return findHidden(text).slice(0, 1000).map(f => {
     const d = new vscode.Diagnostic(
       new vscode.Range(f.line, f.ch, f.line, f.ch + f.len),
-      hiddenMessage(f),
+      hiddenMessage(f).slice(0, 1000),
       vscode.DiagnosticSeverity.Warning,
     );
     d.source = 'Gemd';
@@ -104,4 +105,4 @@ function register(ctx) {
   vscode.workspace.textDocuments.forEach(check);
 }
 
-module.exports = { register, on };
+module.exports = { diagnostics, register, on };

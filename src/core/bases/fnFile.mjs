@@ -7,11 +7,11 @@ const clean = t => String(t).replace(/^#/, '').toLowerCase();
 
 /**
  * @param {FileObj | string | Link} x
- * @param {any} ctx
+ * @param {EvalContext} ctx
  * @param {string} from
- * @returns {any} the note record, or null
+ * @returns {import('./note.mjs').BaseNote | null}
  */
-export function noteOf(x, ctx, from = '') {
+function noteOf(x, ctx, from = '') {
   if (x instanceof FileObj) return x.note;
   const name = x instanceof Link ? x.path : String(x);
   return ctx.find(name, from);

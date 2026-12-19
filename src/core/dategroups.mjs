@@ -9,15 +9,15 @@ export const GROUPS = [
 
 const day = s => Date.parse(s + 'T00:00:00Z') / 864e5;
 /**
- * @param {any} d
+ * @param {string} d
  * @param {number} n
  * @returns {string}
  */
 export const plusDays = (d, n) => new Date((day(d) + n) * 864e5).toISOString().slice(0, 10);
 
-// '' for no date, else today (today or overdue), tomorrow or after.
 /**
- * @param {any} due
+ * '' for no date, else today (today or overdue), tomorrow or after.
+ * @param {string} due
  * @param {string} now
  * @returns {string}
  */
@@ -27,20 +27,22 @@ export function bucketOf(due, now) {
   return n <= 0 ? 'today' : n === 1 ? 'tomorrow' : 'after';
 }
 
-// [{key, items}] in the order: no date (key ''), today, tomorrow, after; empty groups are left out.
-// Inside a dated group items are sorted by date, ties keep their order.
 /**
- * @param {any} items
- * @param {any} dueOf
+ * Groups in the order: no date (key ''), today, tomorrow, after; empty groups are left out.
+ * Inside a dated group items are sorted by date, ties keep their order.
+ * @template T
+ * @param {T[]} items
+ * @param {(item: T) => string} dueOf
  * @param {string} now
- * @returns {{ key: string; items: any; }[]}
+ * @returns {{ key: string; items: T[]; }[]}
  */
 export function groupByDate(items, dueOf, now) {
+  /** @type {Record<string, T[]>} */
   const by = { '': [], today: [], tomorrow: [], after: [] };
   for (const it of items) by[bucketOf(dueOf(it), now)].push(it);
   for (const k of ['today', 'after'])
     by[k] = by[k]
-      .map((it, i) => [it, i])
+      .map((it, i) => /** @type {[T, number]} */ ([it, i]))
       .sort(([a, i], [b, j]) => (dueOf(a) < dueOf(b) ? -1 : dueOf(a) > dueOf(b) ? 1 : i - j))
       .map(([it]) => it);
   return ['', 'today', 'tomorrow', 'after'].filter(k => by[k].length).map(key => ({ key, items: by[key] }));

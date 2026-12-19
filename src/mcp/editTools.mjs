@@ -1,6 +1,6 @@
 // @ts-check
 // The edit tools the server lists besides the read tools: names, schemas and the function behind each.
-import { BOARD, CARD, RO, RW, TOOLS, str } from './tools.mjs';
+import { BOARD, CARD, CHANGES, RO, RW, TOOLS, str } from './tools.mjs';
 import { appendToNote, createNote, insertAfterLine, renameNote, replaceSection, replaceText } from './noteEdits.mjs';
 import { getProperties, setProperty } from './properties.mjs';
 import { addSubtask, appendToDailyNote, listTasks, setCardDate } from './taskEdits.mjs';
@@ -20,7 +20,7 @@ export const EDIT_TOOLS = [
   {
     name: 'create_note',
     title: 'Create a note',
-    annotations: W,
+    annotations: CHANGES,
     run: createNote,
     description:
       'Create a new Markdown note, with its folders. Refuses when the note already exists (nothing is written) unless overwrite=true. Only .md paths inside the vault; a missing .md is added. A final line break is added when missing.',
@@ -29,7 +29,7 @@ export const EDIT_TOOLS = [
       properties: {
         path: str('New note path, e.g. "Projects/Plan.md" or "Plan".'),
         content: str('The whole text of the note. May be empty.'),
-        overwrite: { type: 'boolean', description: 'true to replace an existing note whole. Default false.' },
+        overwrite: { type: 'boolean', description: 'true to replace an existing note whole (never a Kanban board). Default false.' },
       },
       required: ['path'],
     },
@@ -51,7 +51,7 @@ export const EDIT_TOOLS = [
   {
     name: 'replace_section',
     title: 'Replace a section',
-    annotations: { ...W, idempotentHint: true },
+    annotations: { ...CHANGES, idempotentHint: true },
     run: replaceSection,
     description:
       'Replace everything under one heading (its text, including sub-headings, up to the next heading of the same or higher level) with new_body. The heading line and all other parts of the note stay byte for byte. Use for rewriting one section; read_note with heading first.' +
@@ -87,7 +87,7 @@ export const EDIT_TOOLS = [
   {
     name: 'replace_text',
     title: 'Replace text in a note',
-    annotations: { ...W, idempotentHint: false },
+    annotations: { ...CHANGES, idempotentHint: false },
     run: replaceText,
     description:
       'Replace one exact piece of text (old_text, may span lines) with new_text. old_text must occur exactly once, else the call fails and says how many times and where. Use for small precise edits.' +
@@ -105,7 +105,7 @@ export const EDIT_TOOLS = [
   {
     name: 'rename_note',
     title: 'Rename or move a note',
-    annotations: W,
+    annotations: CHANGES,
     run: renameNote,
     description:
       'Rename a note, or move it to another folder, and update every [[wikilink]] and Markdown link to it in the vault (links keep their heading, alias and style; code blocks and inline code are left alone). Refuses when the new path exists. new_path without a folder keeps the folder.',
@@ -127,10 +127,10 @@ export const EDIT_TOOLS = [
   {
     name: 'set_property',
     title: 'Set a property',
-    annotations: { ...W, idempotentHint: true },
+    annotations: { ...CHANGES, idempotentHint: true },
     run: setProperty,
     description:
-      "Set one front matter key of a note (string, number, boolean, null or a list). Only that key's line(s) change: other keys, comments and their order stay. Adds the key at the end, and a front matter block when the note has none. Does not delete keys.",
+      "Set one front matter key of a note (string, number, boolean, null or a list). Only that key's line(s) change: other keys, comments and their order stay. In a list, items that stay keep their line and comment, so pass the whole new list. Adds the key at the end, and a front matter block when the note has none. Does not delete keys.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -151,7 +151,7 @@ export const EDIT_TOOLS = [
     annotations: RO,
     run: listTasks,
     description:
-      'List open "- [ ]" tasks across the vault, in notes and on Kanban boards (archive lists are left out), soonest due first, undated last. due comes from @{YYYY-MM-DD} in the text, or from a day-list heading like "### 18/12/26" (a board list titled that way, or a note heading above the task). Filters: path (note or folder), tag, due_from and due_to (inclusive; undated tasks are then left out), include_done.',
+      'List open "- [ ]" tasks across the vault, in notes and on Kanban boards (archive lists are left out), soonest due first, undated last. due comes from the text (@{2026-12-18}, 📅 2026-12-18, [due:: 2026-12-18] or "due 2026-12-18"), else from a day heading like "### 18/12/26" above the task or its list. Filters: path (note or folder), tag, due_from and due_to (inclusive), include_done. With a date filter, undated_left_out counts the tasks without a date it could read; they may name a day in words.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -167,7 +167,7 @@ export const EDIT_TOOLS = [
   {
     name: 'set_card_date',
     title: 'Set or clear a card date',
-    annotations: { ...W, idempotentHint: true },
+    annotations: { ...CHANGES, idempotentHint: true },
     run: setCardDate,
     description:
       'Set the @{date} of a Kanban card, or clear it with date=null. Like the tasks view: a card in a day list ("18/12/26") or in a list holding day lists moves to the day list of its new date when one exists. The existing time is kept unless time is given. Only the card line (and its move) changes.',

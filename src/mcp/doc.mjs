@@ -9,7 +9,7 @@ import { commit } from './commit.mjs';
 export { Doc };
 
 /**
- * @param {any} s
+ * @param {unknown} s
  * @returns {string}
  */
 export const norm = s => String(s ?? '').replace(/\r\n?/g, '\n');
@@ -17,13 +17,13 @@ export const norm = s => String(s ?? '').replace(/\r\n?/g, '\n');
 const BOARD_HINT = 'Use read_board, add_card, move_card, set_card_done, set_card_date or add_subtask for boards.';
 
 /**
- * @param {any} abs
+ * @param {string} abs
  * @returns {string}
  */
 export const readRaw = abs => readFileSync(abs, 'utf8');
 
 /**
- * @param {any} abs
+ * @param {string} abs
  * @returns {boolean}
  */
 export const isFile = abs => {
@@ -35,7 +35,7 @@ export const isFile = abs => {
 };
 
 /**
- * @param {any} abs
+ * @param {string} abs
  * @returns {boolean}
  */
 export const isDir = abs => {
@@ -46,12 +46,12 @@ export const isDir = abs => {
   }
 };
 
-// Open a note for a text edit; boards are refused unless `board` is true.
 /**
+ * Open a note for a text edit; boards are refused unless `board` is true.
  * @param {string} root
- * @param {any} ref
+ * @param {unknown} ref
  * @param {boolean} [board=false]
- * @returns {{ doc: Doc; path: any; abs: string; sub: any; }}
+ * @returns {NoteRef & { doc: Doc }}
  */
 export function open(root, ref, board = false) {
   const n = findNote(root, ref),
@@ -63,7 +63,7 @@ export function open(root, ref, board = false) {
 }
 
 /**
- * @param {any} n
+ * @param {NoteRef & { doc: Doc }} n
  * @param {Change[]} changes
  * @returns {boolean}
  */
@@ -74,8 +74,8 @@ export const save = (n, changes) => {
 };
 
 /**
- * @param {any} s
- * @returns {any}
+ * @param {string} s
+ * @returns {string}
  */
 export const plain = s =>
   s

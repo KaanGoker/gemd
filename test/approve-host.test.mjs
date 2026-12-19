@@ -74,3 +74,16 @@ test('no vault folder, no watching', () => {
   vscode.workspace.workspaceFolders = [];
   assert.equal(host.register({ subscriptions: { push() {} } }), null);
 });
+
+test('a proposal whose diff is cut is never shown, so it can never be approved', async () => {
+  vscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: vaultDir } }];
+  const subs = [], h = host.register({ subscriptions: { push: (...a) => subs.push(...a) } }, 100000);
+  const decision = drop({ ...sample('cut1'), cut: true }), n = messages.length;
+  for (const p of ['p2', 'p3', 'p4']) unlinkSync(join(approvalsDir(vaultDir), p + '.json'));
+  picks = ['Approve'];
+  h.check();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(messages.length, n);
+  assert.ok(!existsSync(decision));
+  subs[0].dispose();
+});

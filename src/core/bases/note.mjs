@@ -2,18 +2,18 @@
 // A note as a Base sees it: its file facts, front matter properties, tags and links, read from the note's text.
 import { Doc } from '../doc.mjs';
 import { readProperties } from '../frontmatter.mjs';
-import { codeLines } from '../links.mjs';
+import { WIKI_LINK, codeLines } from '../links.mjs';
 
 /**
  * @typedef {{ path: string, name: string, basename: string, folder: string, ext: string, size: number,
  *   ctime: number, mtime: number, tags: string[], links: { target: string, display?: string }[],
- *   props: Record<string, any> }} BaseNote
+ *   props: Record<string, PropValue> }} BaseNote
  */
 
 const TAG = /(^|[\s(])#([\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)/gu;
 
-// The note record for `path` (vault relative) with its text and file times.
 /**
+ * The note record for `path` (vault relative) with its text and file times.
  * @param {{ path: string, text: string, ctime?: number, mtime?: number, size?: number }} f
  * @returns {BaseNote}
  */
@@ -38,8 +38,11 @@ export function makeNote({ path, text, ctime = 0, mtime = 0, size }) {
     if (code[i]) continue;
     const l = lines[i].replace(/`[^`]*`/g, '');
     for (const m of l.matchAll(TAG)) tags.add(m[2]);
-    for (const m of l.matchAll(/(?<!!)\[\[([^\]|#]*)[^\]|]*(?:\|([^\]]*))?\]\]/g))
-      if (m[1].trim()) links.push({ target: m[1].trim(), display: m[2] });
+    for (const m of l.matchAll(WIKI_LINK))
+{
+      const target = m[2].split('#', 1)[0].trim();
+      if (!m[1] && target) links.push({ target, display: m[3] });
+    }
   }
   return {
     path,
@@ -56,8 +59,8 @@ export function makeNote({ path, text, ctime = 0, mtime = 0, size }) {
   };
 }
 
-// A lookup for links and file(): a note by vault path (with or without .md), or by its name when that is unique.
 /**
+ * A lookup for links and file(): a note by vault path (with or without .md), or by its name when that is unique.
  * @param {BaseNote[]} notes
  * @returns {(name: string, from?: string) => BaseNote | null}
  */
