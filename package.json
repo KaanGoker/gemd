@@ -2,7 +2,7 @@
   "name": "gemd-notes",
   "displayName": "Gemd: Obsidian Notes and Kanban for VS Code and Cursor",
   "description": "Open your Obsidian vault in VS Code and Cursor: live preview, Kanban boards, Bases, and a review of every AI agent edit.",
-  "version": "2.2.0",
+  "version": "2.2.3",
   "publisher": "kaangoker",
   "author": {
     "name": "Kaan Goker"
@@ -270,6 +270,12 @@
         "command": "gemd.formatKey",
         "key": "ctrl+k",
         "mac": "cmd+k",
+        "when": "activeCustomEditorId == 'gemd.markdown' && focusedView == '' && !terminalFocus && !inputFocus"
+      },
+      {
+        "command": "gemd.formatKey",
+        "key": "ctrl+alt+m",
+        "mac": "cmd+alt+m",
         "when": "activeCustomEditorId == 'gemd.markdown' && focusedView == '' && !terminalFocus && !inputFocus"
       },
       {

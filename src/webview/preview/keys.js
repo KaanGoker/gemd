@@ -1,7 +1,7 @@
 // @ts-check
 // Key commands: Ctrl+L task toggle and Obsidian's default formatting hotkeys.
 import { EditorSelection } from '@codemirror/state';
-import { link, wrap } from '../../core/format.mjs';
+import { commentCallout, link, wrap } from '../../core/format.mjs';
 
 /**
  * Ctrl+L like Obsidian: text -> `- [ ] text`, `- text` -> `- [ ] text`, then tick and untick.
@@ -39,11 +39,12 @@ const format = fn => v => {
   return true;
 };
 
-// Obsidian's default formatting hotkeys (Ctrl+E is in webview.js); VS Code's own use of these keys is turned off in
-// package.json.
+// Obsidian's default formatting hotkeys plus Ctrl+Alt+M for a comment (Ctrl+E is in webview.js); VS Code's own use
+// of these keys is turned off in package.json.
 export const formatKeys = [
   { key: 'Mod-b', run: format((t, f, to) => wrap(t, f, to, '**')) },
   { key: 'Mod-i', run: format((t, f, to) => wrap(t, f, to, '*')) },
   { key: 'Mod-/', run: format((t, f, to) => wrap(t, f, to, '%%')) },
   { key: 'Mod-k', run: format(link) },
+  { key: 'Mod-Alt-m', run: format(commentCallout) }, // Word's and Google Docs' 'new comment' key
 ];

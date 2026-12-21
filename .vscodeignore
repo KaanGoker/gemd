@@ -13,3 +13,5 @@ NOTES-*.md
 jsconfig.json
 eslint.config.mjs
 scripts/**
+
+CLAUDE.md

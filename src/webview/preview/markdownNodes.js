@@ -6,7 +6,7 @@ import { FoldArrow } from './folding.js';
 import { CODE, hide } from './syntax.js';
 import { Img } from './images.js';
 import { Check, TextWidget } from './widgets.js';
-import { calloutHead } from '../../core/callouts.mjs';
+import { calloutHead, isCalloutMark } from '../../core/callouts.mjs';
 
 /**
  * @param {DecorationContext} ctx
@@ -73,6 +73,8 @@ export function nodeDecorations(ctx, node) {
     }
     case 'Link': {
       const url = node.node.getChild('URL');
+      // The parser reads the `[!note]` of a callout as a link; drawn as one, it would wipe out the callout's title.
+      if (!url && isCalloutMark(doc.lineAt(node.from), node.from)) return false;
       const href = url ? doc.sliceString(url.from, url.to) : '';
       add(node.from, node.to, Decoration.mark({ class: 'cm-link', attributes: { 'data-href': href } }));
       if (!on) {

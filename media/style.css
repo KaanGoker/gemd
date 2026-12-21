@@ -92,7 +92,8 @@ body.outline-on #root.editor { margin-right: 260px; }
 
 /* ---------- tables in notes ---------- */
 .cm-table-wrap { overflow-x: auto; margin: 6px 0; cursor: text; }
-.cm-table-wrap table { border-collapse: collapse; font-size: 0.94em; line-height: 1.45; }
+.cm-table-wrap table { border-collapse: collapse; font-size: 0.94em; line-height: 1.45; overflow-wrap: normal; word-break: normal; }
+/* the editor's overflow-wrap: anywhere would shrink columns to one letter */
 .cm-table-wrap th, .cm-table-wrap td { border: 1px solid var(--line); padding: 6px 12px; vertical-align: top; }
 .cm-table-wrap th { font-weight: 600; text-align: left; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .cm-table-wrap tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 3%, transparent); }

@@ -16,6 +16,14 @@ export function calloutHead(line) {
 }
 
 /**
+ * Is `at` the `[` of the `[!note]` that makes this line a callout head?
+ * @param {{ from: number, text: string }} line
+ * @param {number} at
+ * @returns {boolean}
+ */
+export const isCalloutMark = (line, at) => !!calloutHead(line.text) && at === line.from + line.text.indexOf('[!');
+
+/**
  * Is the callout closed right now? The sign sets the start; `flipped` says the reader toggled it in this view.
  * @param {string} fold
  * @param {boolean} flipped

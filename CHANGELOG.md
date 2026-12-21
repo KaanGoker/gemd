@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.3
+
+- A callout without a title, such as an empty comment box, shows its type as the title again (`> [!comment]` reads Comment).
+- README with pictures of the graph, diagrams, bases and the tasks view.
+
+## 2.2.2
+
+- Ctrl+Alt+M opens an empty comment box (`> [!comment]`) under the current line, for a note to a reader or an AI agent. It shows as a blue callout here and in Obsidian, and agents find it with a search.
+
+## 2.2.1
+
+- Tables in notes no longer break words in the middle: columns keep whole words and the table scrolls sideways when it is too wide.
+
 ## 2.2.0
 
 - Properties form: the front matter of a note shows as a compact table at the top, with editors for text, numbers, checkboxes, dates and lists (chips). Edit in place, add or remove a property. Each edit changes one line of the YAML; comments and order stay. The source button shows the YAML. YAML the form cannot show, or YAML with hidden characters, stays as source, and a note counts any lines the form leaves out.

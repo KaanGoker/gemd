@@ -6,6 +6,8 @@
 
 **Your Obsidian vault in VS Code and Cursor, with a review for every change an AI agent makes.**
 
+Install: [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=kaangoker.gemd-notes) · [Open VSX](https://open-vsx.org/extension/kaangoker/gemd) (Cursor, VSCodium, Windsurf)
+
 ![An agent edits a note. Gemd marks the two changes, lists old against new text, and one click takes a change back.](docs/agent-review.gif)
 
 I kept notes in Obsidian and code in VS Code, and then a coding agent started editing both. Gemd opens the same Markdown files in the editor the agent already works in, shows what it changed, and never rewrites a file to do it. Obsidian can stay open on the same vault.
@@ -17,6 +19,7 @@ I kept notes in Obsidian and code in VS Code, and then a coding agent started ed
 - **See what changed.** When Claude Code, Cursor or git edits an open note or board, the changed lines and cards are marked. The list shows old against new text and reverts one change at a time.
 - **An MCP server for your vault.** 20 tools to search, read, write and rename notes, edit properties, list tasks and move Kanban cards. Each write changes only the lines it has to. Setup is one command, see [docs/MCP.md](docs/MCP.md).
 - **Ask me first.** Turn on approval mode and every agent edit waits for your Approve or Reject, with a diff.
+- **Leave a comment for it.** `Ctrl+Alt+M` opens a comment box in the note. It is plain Markdown, so any agent finds it with a search, and Obsidian and GitHub show it too.
 - **Hidden text warning.** Invisible characters can carry an instruction that an agent reads and you do not. Gemd marks them in red, decodes the hidden words and can scan the whole vault.
 
 ### Write
@@ -26,11 +29,17 @@ I kept notes in Obsidian and code in VS Code, and then a coding agent started ed
 - **Daily notes and templates.** They follow the settings in your `.obsidian` folder, like the core plugins.
 - **Familiar keys.** `Ctrl+B`, `Ctrl+I`, `Ctrl+K`, `Ctrl+E` for reading view, `Ctrl+L` for a task. Headings and callouts fold, and an outline sits on the right.
 
+| Front matter as a form | Mermaid diagrams |
+|---|---|
+| ![Front matter as a form above the note](docs/note.png) | ![A flowchart and a sequence diagram drawn in a note](docs/mermaid.png) |
+
 ### Find your way
 
 - **Links that resolve like Obsidian.** Any case, aliases, headings, blocks and relative paths. Renaming a note updates the links to it.
 - **Backlinks with context.** Each one shows its line. Unlinked mentions turn into links with one click.
 - **Search and graph.** `Ctrl+Alt+F` searches titles, headings and cards. The graph shows the whole vault or the notes around the open one.
+
+![Graph view of a small vault](docs/graph.png)
 
 ### Plan
 
@@ -41,13 +50,15 @@ I kept notes in Obsidian and code in VS Code, and then a coding agent started ed
 - **Boards inside notes.** `![[Project Board]]` puts the live board in a note. Ticks and drags land in the board file.
 - **Bases.** Obsidian `.base` files open as a table or cards, and a cell edits the property in its note.
 
-| | |
+| Tasks view | A base as cards |
 |---|---|
-| ![Front matter as a form above the note](docs/note.png) | ![A Kanban board inside a note](docs/board-in-note.png) |
+| ![Tasks grouped in lists, with dates](docs/tasks.png) | ![Book notes as cards with covers](docs/bases.png) |
+
+![A Kanban board inside a note](docs/board-in-note.png)
 
 ## Getting started
 
-1. Install Gemd from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=kaangoker.gemd-notes), or from [Open VSX](https://open-vsx.org/extension/kaangoker/gemd) in Cursor, VSCodium and Windsurf.
+1. Search for **Gemd** in the Extensions view of your editor and install it.
 2. Open your vault folder. Gemd asks once whether its notes should open in Gemd and sets that for this workspace only.
 3. Run **Gemd: What's New** for a tour in a demo vault, or **Gemd: Copy MCP Setup for Claude Code and Cursor** to connect an agent.
 
