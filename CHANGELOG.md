@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.4
+
+- Windows: the MCP tools can edit existing notes and boards. Every such edit failed there.
+- Open Today's Daily Note refuses a folder or template in a dot folder (such as `.claude`), also through a symlink, so the settings of a cloned vault cannot place a file there.
+- Hidden characters are marked in the code blocks of embedded notes too.
+
 ## 2.2.3
 
 - A callout without a title, such as an empty comment box, shows its type as the title again (`> [!comment]` reads Comment).

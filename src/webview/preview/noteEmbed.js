@@ -2,6 +2,7 @@
 // `![[Note]]` on its own line: the note shown in a box, with a small Markdown renderer for its text.
 import { esc, follow, inline, vscode } from '../shared.js';
 import { WidgetType } from '@codemirror/view';
+import { markHidden } from '../hiddenView.js';
 import { reading } from './reading.js';
 import { renderBoard, setBoardText } from './boardEmbed.js';
 import { drawBaseFile, dropBaseFile, viewOf } from './baseFile.js';
@@ -9,14 +10,14 @@ import { drawBaseFile, dropBaseFile, viewOf } from './baseFile.js';
 const embeds = new Map();
 
 // A small Markdown renderer for embedded notes: headings, tasks, lists, quotes, code, paragraphs.
-function miniMarkdown(src) {
+export function miniMarkdown(src) {
   let out = '',
     code = null;
   for (const l of src.split('\n')) {
     if (/^\s*(```|~~~)/.test(l)) {
       if (code === null) code = [];
       else {
-        out += `<pre>${esc(code.join('\n'))}</pre>`;
+        out += `<pre>${markHidden(esc(code.join('\n')))}</pre>`;
         code = null;
       }
       continue;
@@ -37,7 +38,7 @@ function miniMarkdown(src) {
     else if (q) out += `<blockquote>${inline(q[1])}</blockquote>`;
     else if (l.trim()) out += `<p>${inline(l)}</p>`;
   }
-  if (code) out += `<pre>${esc(code.join('\n'))}</pre>`;
+  if (code) out += `<pre>${markHidden(esc(code.join('\n')))}</pre>`;
   return out;
 }
 

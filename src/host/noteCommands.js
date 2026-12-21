@@ -3,6 +3,7 @@
 const vscode = require('vscode');
 const V = require('../core/vault.mjs');
 const D = require('../core/dates.mjs');
+const { notePlace, visible } = require('../mcp/files.mjs');
 const path = require('path');
 const {
   VIEW,
@@ -57,6 +58,22 @@ async function newNote(board) {
 }
 
 /**
+ * May a path from the vault's own settings be used for a note? A cloned vault can name `.claude` or a symlink there.
+ * @param {string} p vault-relative
+ * @returns {boolean}
+ */
+function allowedPlace(p) {
+  const root = vaultRoot();
+  if (root?.scheme !== 'file') return visible(p);
+  try {
+    notePlace(root.fsPath, p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The core Daily notes plugin: today's note from `.obsidian/daily-notes.json` (folder, moment format, template), made
  * when missing.
  * @returns {Promise<string>}
@@ -76,12 +93,19 @@ async function openToday() {
     return vscode.window.showWarningMessage(plain(`Daily notes folder "${daily.folder}" does not exist.`));
   const ix = await vaultIndex(),
     p = (folder ? folder + '/' : '') + name + '.md';
-  const uri = abs(ix.get(p) || p);
+  const target = ix.get(p) || p,
+    source = template && (ix.get(template) || template);
+  for (const place of [target, source])
+    if (place && !allowedPlace(place))
+      return vscode.window.showWarningMessage(
+        plain(`The daily note settings point to "${place}". Gemd uses only .md files inside the vault, outside dot folders.`),
+      );
+  const uri = abs(target);
   if (!(await exists(uri))) {
     let body = '';
-    if (template) {
+    if (source) {
       try {
-        body = D.fillTemplate(await readText(abs(ix.get(template) || template)), { title: name }, {}, now);
+        body = D.fillTemplate(await readText(abs(source)), { title: name }, {}, now);
       } catch {
         return vscode.window.showWarningMessage(plain(`Daily note template "${template}" not found.`));
       }

@@ -93,6 +93,18 @@ export function locate(root, p) {
   return abs;
 }
 
+/**
+ * A place where a note may be made or read when the path comes from a setting of the vault (the daily note folder, its
+ * template): inside the vault and outside dot folders, by its name and by where symlinks lead.
+ * @param {string} root
+ * @param {string} p vault-relative, with `/`
+ */
+export function notePlace(root, p) {
+  const real = realOrParent(locate(root, p));
+  const place = rel(realpathSync(root), statSync(real).isDirectory() ? join(real, 'x.md') : real);
+  if (!visible(p) || !visible(place)) fail(`${p} is not a place for a note: only .md files outside dot folders`);
+}
+
 const isFile = abs => {
   try {
     return statSync(abs).isFile();

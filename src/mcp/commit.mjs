@@ -15,6 +15,7 @@ import {
   readdirSync,
   openSync,
   closeSync,
+  ftruncateSync,
   constants,
 } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
@@ -175,10 +176,11 @@ function check(op, root) {
 // A new file is created exclusively (it fails when anything, a symlink too, is already there), in a folder
 // that is checked to be inside the vault after it was made. An op's `root` is the vault folder.
 function put(op, root) {
-  const { O_WRONLY, O_CREAT, O_EXCL, O_TRUNC, O_NOFOLLOW = 0 } = constants;
+  const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW = 0 } = constants;
   if (op.after === null) return unlinkSync(realTarget(op, root));
   let fd;
-  if (op.before !== null) fd = openSync(realTarget(op, root), O_WRONLY | O_TRUNC | O_NOFOLLOW);
+  // Emptied after it is open: Windows refuses to open an existing file for writing with O_TRUNC alone.
+  if (op.before !== null) fd = openSync(realTarget(op, root), O_WRONLY | O_NOFOLLOW);
   else {
     mkdirSync(dirname(op.abs), { recursive: true });
     if (root && !inside(root, realpathSync(dirname(op.abs))))
@@ -194,6 +196,7 @@ function put(op, root) {
     }
   }
   try {
+    if (op.before !== null) ftruncateSync(fd, 0);
     writeFileSync(fd, op.after);
   } finally {
     closeSync(fd);

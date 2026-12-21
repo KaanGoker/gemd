@@ -38,3 +38,14 @@ test('refused: a symlinked note, or a note in a symlinked folder, that points ou
   assert.throws(() => checkNotePath('Books/link.md', all, root), /outside the vault/);
   assert.throws(() => checkNotePath('Books/dir/secret.md', all, root), /outside the vault/);
 });
+
+const { notePlace } = createRequire(import.meta.url)('../src/mcp/files.mjs');
+
+test('a place from the daily note settings: a note folder is fine, dot folders and symlinks to them are not', () => {
+  mkdirSync(join(root, '.claude', 'commands'), { recursive: true });
+  symlinkSync(join(root, '.claude'), join(root, 'Daily'));
+  for (const ok of ['today.md', 'Books/a.md', 'New/2027/today.md']) assert.doesNotThrow(() => notePlace(root, ok), ok);
+  for (const bad of ['.claude/commands/today.md', '.obsidian/x.md', 'node_modules/x.md', 'Daily/commands/x.md', 'Books/a.txt'])
+    assert.throws(() => notePlace(root, bad), /not a place for a note/, bad);
+  assert.throws(() => notePlace(root, 'Books/dir/x.md'), /outside the vault/);
+});

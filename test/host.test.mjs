@@ -326,6 +326,20 @@ test("Open Today's Daily Note makes the note from daily-notes.json with its temp
   assert.equal(warned.length, 3);
 });
 
+test("Open Today's Daily Note never makes a note in a dot folder, or fills it from one", async () => {
+  const warned = [];
+  vscode.window.showWarningMessage = async m => { warned.push(m); };
+  for (const d of ['/v/Daily', '/v/.claude/commands']) dirs.add(d);
+  texts['/v/.git/notes.md'] = 'private';
+  written.length = 0;
+  for (const daily of ['{"folder":".claude/commands"}', '{"format":"[.claude/]YYYY"}', '{"folder":"Daily","format":"[n]YYYY","template":".git/notes"}']) {
+    texts['/v/.obsidian/daily-notes.json'] = daily;
+    await cmds['gemd.openToday']();
+  }
+  assert.deepEqual(written, []);
+  assert.equal(warned.length, 3);
+});
+
 test('Insert Template fills title, date and time and inserts at the cursor of the open note', async () => {
   texts['/v/.obsidian/templates.json'] = '{"folder":"Templates","dateFormat":"DD/MM"}';
   texts['/v/Templates/Day.md'] = '## {{title}} {{date}}';

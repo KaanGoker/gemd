@@ -1,1 +1,3 @@
+# LF everywhere, also in a Windows checkout: the tests compare notes byte by byte.
+* text=auto eol=lf
 test/corpus/** -text

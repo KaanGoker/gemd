@@ -11,7 +11,8 @@ const dir = mkdtempSync(join(tmpdir(), 'gemd-preview-'));
 const outfile = join(dir, 'preview.mjs');
 await build({
   stdin: {
-    contents: `export { nodeDecorations } from './src/webview/preview/markdownNodes.js';
+    contents: `export { miniMarkdown } from './src/webview/preview/noteEmbed.js';
+      export { nodeDecorations } from './src/webview/preview/markdownNodes.js';
       export { EditorState } from '@codemirror/state';
       export { markdown, markdownLanguage } from '@codemirror/lang-markdown';
       export { ensureSyntaxTree } from '@codemirror/language';`,
@@ -46,4 +47,10 @@ test('a callout without a title shows its type, and nothing else touches the mar
 test('a real link in a callout title is still drawn as a link', () => {
   const text = '> [!note] see [site](https://example.com)\n> x';
   assert.ok(replaced(text).some(([from, to]) => text.slice(from, to) === 'https://example.com'));
+});
+
+test('an embedded note marks hidden characters in code too, in a closed and an open fence', () => {
+  const zero = String.fromCharCode(0x200b);
+  for (const end of ['\n```', '']) assert.match(m.miniMarkdown('```\na' + zero + 'b' + end), /class="cm-hidden"/);
+  assert.doesNotMatch(m.miniMarkdown('```\nab\n```'), /cm-hidden/);
 });
